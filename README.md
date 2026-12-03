@@ -1,0 +1,28 @@
+# n8n AI Automation Portfolio
+
+Production-style AI automations built with **n8n**, LLMs and real business logic: grounded answers, tool-using agents, human-in-the-loop handoff, error handling and tests.
+
+| # | Project | What it does | Status |
+|---|---|---|---|
+| 01 | [RAG Customer Support Chatbot](01-rag-support-chatbot/) | Answers customer questions only from company docs, cites sources, remembers the conversation and escalates to a human with a ready-made ticket. | ✅ Built and tested |
+| 02 | AI Inbox Triage Agent | Classifies incoming email, drafts replies, logs to a sheet and alerts on urgent messages. | 🔜 Next |
+| 03 | Lead Enrichment & Outreach | Researches new leads, scores them with an LLM and drafts personalized outreach. | 🔜 Planned |
+| 04 | CV Screening Pipeline | Parses resumes, scores them against a job description and books interviews. | 🔜 Planned |
+| 05 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
+
+## How each project is documented
+
+Every folder contains:
+
+- `README.md`: the business problem, architecture, design decisions, setup, demo script, test log and limitations
+- `workflows/*.json`: n8n workflows you can import directly (no credentials included)
+
+## Stack
+
+n8n · OpenAI (gpt-5-mini, text-embedding-3-small) · AI Agent + tools · vector stores · n8n Data Tables · Form & Chat triggers
+
+## Running a workflow
+
+1. In n8n, go to **Workflows > Import from file** and pick a JSON file.
+2. Add your own credentials (for example OpenAI) to the nodes that need them.
+3. Follow the setup steps in that project's README.
