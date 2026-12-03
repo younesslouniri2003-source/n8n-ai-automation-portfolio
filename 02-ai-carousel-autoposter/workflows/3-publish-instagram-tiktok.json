@@ -1,0 +1,1366 @@
+{
+  "name": "AI Carousel - 3. Publish to Instagram & TikTok",
+  "nodes": [
+    {
+      "id": "8c5c740d-6136-4a05-8681-974d5e315ffa",
+      "name": "Daily 18:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 18,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f7cb2aa2-0ea4-4d14-b240-a907f91d0c1d",
+      "name": "Publish Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "dry_run",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "p2",
+              "name": "publish_instagram",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "p3",
+              "name": "publish_tiktok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "p4",
+              "name": "ig_api_base",
+              "value": "https://graph.instagram.com/v24.0",
+              "type": "string"
+            },
+            {
+              "id": "p5",
+              "name": "ig_user_id",
+              "value": "YOUR_IG_USER_ID",
+              "type": "string"
+            },
+            {
+              "id": "p6",
+              "name": "tiktok_post_mode",
+              "value": "DIRECT_POST",
+              "type": "string"
+            },
+            {
+              "id": "p7",
+              "name": "tiktok_privacy_level",
+              "value": "SELF_ONLY",
+              "type": "string"
+            },
+            {
+              "id": "p8",
+              "name": "media_base_url",
+              "value": "https://YOUR_INSTANCE.app.n8n.cloud/webhook/024e931c-ff9a-436f-b5fa-96b15415ceb4/carousel/media",
+              "type": "string"
+            },
+            {
+              "id": "p9",
+              "name": "image_retention_days",
+              "value": 14,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9518085c-6042-4cd8-ab50-fd0faf4aee0e",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e0edbab4-0289-4e0a-b7a9-bf1119e6b2f0",
+      "name": "Delete Old Images",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        -120
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_images"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "createdAt",
+              "condition": "lt",
+              "keyValue": "={{ $now.minus({ days: $json.image_retention_days }).toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3d2b08e7-657c-4d86-9cd5-d3c58b6841af",
+      "name": "Get Next Approved Post",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "approved"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "ASC"
+      }
+    },
+    {
+      "id": "c90a63e4-7026-4cae-9db0-f2037a001c90",
+      "name": "Build Publish Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Publish Settings').first().json;\nconst p = $input.first().json;\nconst n = Number(p.slide_count) || 0;\nif (n < 2 || n > 20) throw new Error(`Post ${p.post_key}: a carousel needs 2-20 slides, found ${n}`);\nif (!/^https:\\/\\//.test(cfg.media_base_url)) throw new Error('media_base_url must be a public https URL');\nconst image_urls = Array.from({ length: n }, (_, i) => `${cfg.media_base_url}/${p.post_key}-${i + 1}.jpg`);\nreturn [{ json: {\n  post_key: p.post_key,\n  image_urls,\n  ig_caption: String(p.ig_caption || '').slice(0, 2200),\n  tiktok_title: String(p.tiktok_title || '').slice(0, 90),\n  tiktok_description: String(p.tiktok_description || '').slice(0, 4000),\n  dry_run: cfg.dry_run === true,\n  publish_instagram: cfg.publish_instagram === true,\n  publish_tiktok: cfg.publish_tiktok === true\n} }];"
+      }
+    },
+    {
+      "id": "dc689600-824b-458b-8aa2-048ddfd9cd50",
+      "name": "Dry Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.dry_run }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e59baba3-acec-4fda-aafc-230cfd2e53ce",
+      "name": "Log Dry Run",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.post_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "error": "={{ \"Dry run at \" + $now.toISO() + \": would post \" + $json.image_urls.length + \" slides to\" + ($json.publish_instagram ? \" Instagram\" : \"\") + ($json.publish_tiktok ? \" TikTok\" : \"\") }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "02848f3c-92ef-4766-a360-9701e5624476",
+      "name": "Lock Post (publishing)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.post_key }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "approved"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "publishing",
+            "error": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7ee612a3-f297-41cd-97fb-b6bdd8dbf688",
+      "name": "Publish to Instagram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Publish Payload').first().json.publish_instagram }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f770b721-8cf4-46a1-8f86-9bfb767ad82e",
+      "name": "One Item Per Slide",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $('Build Publish Payload').first().json.image_urls.map((url, i) => ({ json: { image_url: url, slide: i + 1 } }));"
+      }
+    },
+    {
+      "id": "2f564edb-7283-4e59-add5-cf2480f2430b",
+      "name": "IG: Create Slide Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Publish Settings').first().json.ig_api_base }}/{{ $('Publish Settings').first().json.ig_user_id }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $json.image_url }}"
+            },
+            {
+              "name": "is_carousel_item",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "6b3dcbfb-c576-442f-9c0e-7ea9fb2e16f2",
+      "name": "IG Skipped",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        360
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "i2",
+              "name": "ig_media_id",
+              "value": "skipped",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1030b971-1c9a-4186-b092-b79d4e3afc02",
+      "name": "IG: Create Carousel Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Publish Settings').first().json.ig_api_base }}/{{ $('Publish Settings').first().json.ig_user_id }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "CAROUSEL"
+            },
+            {
+              "name": "children",
+              "value": "={{ $('IG: Create Slide Container').all().map(i => i.json.id).join(',') }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('Build Publish Payload').first().json.ig_caption }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "fdb1c42e-96a4-4811-9842-c1c333884609",
+      "name": "Mark Failed",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5520,
+        520
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Build Publish Payload').first().json.post_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "failed",
+            "ig_media_id": "={{ $('IG Result').isExecuted ? $('IG Result').first().json.ig_media_id : '' }}",
+            "tiktok_publish_id": "={{ $('TikTok: Init Photo Post').isExecuted ? ($('TikTok: Init Photo Post').first().json.data?.publish_id ?? '') : '' }}",
+            "tiktok_status": "={{ $json.data?.status ?? '' }}",
+            "error": "={{ ($json.data?.fail_reason ? 'TikTok fail_reason: ' + $json.data.fail_reason : ($json.status_code ? 'Instagram container status: ' + $json.status_code : ($json.data?.privacy_level_options ? 'TikTok privacy level not allowed. Options: ' + $json.data.privacy_level_options.join(', ') : JSON.stringify($json.error ?? $json)))).slice(0, 1000) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ig_media_id",
+              "displayName": "ig_media_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tiktok_publish_id",
+              "displayName": "tiktok_publish_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tiktok_status",
+              "displayName": "tiktok_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b8d82bb4-f5de-4a84-9b42-66c1e10b2dc8",
+      "name": "IG: Wait 20s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "webhookId": "5e64e8fd-edba-428b-8bab-0f9dda31e31e"
+    },
+    {
+      "id": "c8a09fce-3383-4dc7-955c-ab29eaaedd93",
+      "name": "IG: Check Container Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Publish Settings').first().json.ig_api_base }}/{{ $('IG: Create Carousel Container').first().json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9d3f8502-3752-4d14-8a2f-81e84291eaa9",
+      "name": "IG: Container Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status_code }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "FINISHED"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2d0ee2a7-ba73-41c7-b7e7-4c760895eb9f",
+      "name": "IG: Publish Carousel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        -60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Publish Settings').first().json.ig_api_base }}/{{ $('Publish Settings').first().json.ig_user_id }}/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $('IG: Create Carousel Container').first().json.id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5a7d3727-b039-4ddc-b991-80b9e701aa9a",
+      "name": "IG Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        -60
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "i1",
+              "name": "ig_media_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4ebe72c9-d6c8-4697-ae36-ca034811a0d4",
+      "name": "Publish to TikTok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3600,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Publish Payload').first().json.publish_tiktok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c994edcb-1557-4c3d-a12a-da210a464c29",
+      "name": "TikTok: Creator Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/post/publish/creator_info/query/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=UTF-8"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "8bc16e0b-58e1-4564-a440-4027f4069e4b",
+      "name": "Mark Published",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5520,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Build Publish Payload').first().json.post_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "published",
+            "ig_media_id": "={{ $('IG Result').isExecuted ? $('IG Result').first().json.ig_media_id : 'skipped' }}",
+            "tiktok_publish_id": "={{ $('TikTok: Init Photo Post').isExecuted ? $('TikTok: Init Photo Post').first().json.data?.publish_id : 'skipped' }}",
+            "tiktok_status": "={{ $('TikTok: Fetch Status').isExecuted ? $('TikTok: Fetch Status').first().json.data?.status : 'skipped' }}",
+            "published_at": "={{ $now.toISO() }}",
+            "error": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ig_media_id",
+              "displayName": "ig_media_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tiktok_publish_id",
+              "displayName": "tiktok_publish_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tiktok_status",
+              "displayName": "tiktok_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "published_at",
+              "displayName": "published_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "d0a685c4-b18b-4db9-ba20-35b3352649a0",
+      "name": "TikTok: Privacy Level Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4080,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($json.data?.privacy_level_options ?? []).includes($('Publish Settings').first().json.tiktok_privacy_level) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "21a2ad8a-7270-4bf9-8684-26de2d7c1ff1",
+      "name": "TikTok: Init Photo Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/post/publish/content/init/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ post_mode: $('Publish Settings').first().json.tiktok_post_mode, media_type: 'PHOTO', post_info: { title: $('Build Publish Payload').first().json.tiktok_title, description: $('Build Publish Payload').first().json.tiktok_description, privacy_level: $('Publish Settings').first().json.tiktok_privacy_level, disable_comment: false, auto_add_music: true, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: true }, source_info: { source: 'PULL_FROM_URL', photo_cover_index: 0, photo_images: $('Build Publish Payload').first().json.image_urls } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9daba9e8-96c0-498c-9a8a-640266e3bceb",
+      "name": "TikTok: Wait 30s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4560,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "webhookId": "4688ce1f-0884-4b35-a439-3b53dd2146ac"
+    },
+    {
+      "id": "a3c39b92-11ac-40bc-99fb-ecdb2d96a954",
+      "name": "TikTok: Fetch Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4800,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/post/publish/status/fetch/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ publish_id: $('TikTok: Init Photo Post').first().json.data.publish_id }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "124e964b-999d-4481-99e1-4d03e470005c",
+      "name": "TikTok: Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5040,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "FAILED"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ce0dae68-b73f-4b95-bc4d-1fc8d444301b",
+      "name": "Sticky Note 889dfe84",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -460
+      ],
+      "parameters": {
+        "content": "## 3. Publish\nDaily at 18:00 takes the oldest **approved** carousel, locks it (`publishing`) so it can never be posted twice, then:\n\n**Instagram** (Instagram API with Instagram Login): one container per slide, a CAROUSEL container, status check, `media_publish`.\n\n**TikTok** (Content Posting API): creator_info check, photo post init with `PULL_FROM_URL`, status fetch.\n\nAny API error routes to **Mark Failed** with the reason. `dry_run` is ON by default: nothing is sent to Instagram or TikTok until you switch it off.",
+        "color": 6,
+        "width": 600,
+        "height": 320
+      }
+    }
+  ],
+  "connections": {
+    "Daily 18:00": {
+      "main": [
+        [
+          {
+            "node": "Publish Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Settings": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Images",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Next Approved Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Publish Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Next Approved Post": {
+      "main": [
+        [
+          {
+            "node": "Build Publish Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publish Payload": {
+      "main": [
+        [
+          {
+            "node": "Dry Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry Run?": {
+      "main": [
+        [
+          {
+            "node": "Log Dry Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lock Post (publishing)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lock Post (publishing)": {
+      "main": [
+        [
+          {
+            "node": "Publish to Instagram?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to Instagram?": {
+      "main": [
+        [
+          {
+            "node": "One Item Per Slide",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Item Per Slide": {
+      "main": [
+        [
+          {
+            "node": "IG: Create Slide Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG: Create Slide Container": {
+      "main": [
+        [
+          {
+            "node": "IG: Create Carousel Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Skipped": {
+      "main": [
+        [
+          {
+            "node": "Publish to TikTok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG: Create Carousel Container": {
+      "main": [
+        [
+          {
+            "node": "IG: Wait 20s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG: Wait 20s": {
+      "main": [
+        [
+          {
+            "node": "IG: Check Container Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG: Check Container Status": {
+      "main": [
+        [
+          {
+            "node": "IG: Container Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG: Container Ready?": {
+      "main": [
+        [
+          {
+            "node": "IG: Publish Carousel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG: Publish Carousel": {
+      "main": [
+        [
+          {
+            "node": "IG Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Result": {
+      "main": [
+        [
+          {
+            "node": "Publish to TikTok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to TikTok?": {
+      "main": [
+        [
+          {
+            "node": "TikTok: Creator Info",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok: Creator Info": {
+      "main": [
+        [
+          {
+            "node": "TikTok: Privacy Level Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok: Privacy Level Allowed?": {
+      "main": [
+        [
+          {
+            "node": "TikTok: Init Photo Post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok: Init Photo Post": {
+      "main": [
+        [
+          {
+            "node": "TikTok: Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok: Wait 30s": {
+      "main": [
+        [
+          {
+            "node": "TikTok: Fetch Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok: Fetch Status": {
+      "main": [
+        [
+          {
+            "node": "TikTok: Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok: Failed?": {
+      "main": [
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
