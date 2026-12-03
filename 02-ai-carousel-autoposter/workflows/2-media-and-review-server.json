@@ -1,0 +1,919 @@
+{
+  "name": "AI Carousel - 2. Media & Review Server",
+  "nodes": [
+    {
+      "id": "ffa82566-091c-42e3-ae18-c2891c8e1078",
+      "name": "GET Media File",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "carousel/media/:file",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "024e931c-ff9a-436f-b5fa-96b15415ceb4"
+    },
+    {
+      "id": "92784ce3-984e-40f8-b653-b5c9da60bad3",
+      "name": "Server Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "review_key",
+              "value": "CHANGE_ME_REVIEW_KEY",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "media_base_url",
+              "value": "https://YOUR_INSTANCE.app.n8n.cloud/webhook/024e931c-ff9a-436f-b5fa-96b15415ceb4/carousel/media",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "decision_url",
+              "value": "https://YOUR_INSTANCE.app.n8n.cloud/webhook/carousel-decision",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "tiktok_verification_file",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "s5",
+              "name": "tiktok_verification_content",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "s6",
+              "name": "route",
+              "value": "={{ $json.params?.file ? \"media\" : ($json.query?.action ? \"decision\" : \"review\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "03c53847-c69a-4322-a220-cbf56d711e8d",
+      "name": "GET Review Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "carousel-review",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "cfa7f7be-0622-4723-9afd-7236f50caa20"
+    },
+    {
+      "id": "0176c818-d4b7-48b4-86d7-1db44225c73d",
+      "name": "GET Review Decision",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        600
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "carousel-decision",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "ab740526-7129-4c30-991a-18dccecf27d8"
+    },
+    {
+      "id": "f1a8c865-57af-434d-a208-ffbb10281903",
+      "name": "Route Request",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "media",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "media"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "review",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "review"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "decision",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "decision"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3d39820-4ec5-4d37-9ab4-e6f656a86b4b",
+      "name": "Is TikTok Verification File?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.tiktok_verification_file }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.params.file }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "={{ $json.tiktok_verification_file }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3611f8c6-4d05-4628-934b-a99e162483df",
+      "name": "Respond Verification File",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1000,
+        -120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.tiktok_verification_content }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "6599f81a-41a0-40d8-af23-a343430cdbed",
+      "name": "Lookup Image",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_images"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "image_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.params.file.replace(/\\.(jpe?g)$/i, \"\") }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "53c0ca93-9b61-4d5a-9988-357d0bc29379",
+      "name": "Image Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data_b64 }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8167999d-351c-42d6-bd82-83adf23ee886",
+      "name": "Decode Image",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1480,
+        -20
+      ],
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "data_b64",
+        "options": {
+          "fileName": "={{ $json.image_key }}.jpg",
+          "mimeType": "image/jpeg"
+        }
+      }
+    },
+    {
+      "id": "7a9d2051-1c1d-4b07-a97c-b0850599ac48",
+      "name": "Respond Image",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1720,
+        -20
+      ],
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "automatically",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "image/jpeg"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "public, max-age=86400"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c321e73b-5bca-47e7-a4ac-15982a9efc5b",
+      "name": "Respond 404",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1480,
+        160
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Not found",
+        "options": {
+          "responseCode": 404
+        }
+      }
+    },
+    {
+      "id": "23094df7-23b8-48fc-88de-86be3c2914e6",
+      "name": "Review Key Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.query?.key ?? \"\" }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "={{ $json.review_key }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "345b7fdb-d12a-43c5-9aec-85e2aed177ed",
+      "name": "Get Pending Posts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        260
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "pending_approval"
+            }
+          ]
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7ab33a09-8969-4120-b0cd-4f1fc39bf5f5",
+      "name": "Build Review Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        260
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = $('Server Settings').first().json;\nconst esc = (v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst posts = $input.all().map((i) => i.json).filter((p) => p && p.post_key);\nconst cards = posts.map((p) => {\n  const n = Number(p.slide_count) || 0;\n  const imgs = Array.from({ length: n }, (_, k) => `<img loading=\"lazy\" src=\"${esc(s.media_base_url)}/${esc(p.post_key)}-${k + 1}.jpg\" alt=\"slide ${k + 1}\">`).join('');\n  const link = (action) => `${s.decision_url}?post=${encodeURIComponent(p.post_key)}&token=${encodeURIComponent(p.review_token)}&action=${action}`;\n  return `<section class=\"card\"><h2>${esc(p.hook)}</h2><p class=\"meta\">${esc(p.theme)} &middot; QA score ${esc(p.qa_avg_score)} / 10 &middot; ${esc(p.post_key)}</p><div class=\"slides\">${imgs}</div><details><summary>Captions</summary><h3>Instagram</h3><pre>${esc(p.ig_caption)}</pre><h3>TikTok</h3><p><b>${esc(p.tiktok_title)}</b></p><pre>${esc(p.tiktok_description)}</pre></details><div class=\"actions\"><a class=\"ok\" href=\"${esc(link('approve'))}\">Approve</a><a class=\"no\" href=\"${esc(link('reject'))}\">Reject</a></div></section>`;\n}).join('');\nconst body = cards || '<p class=\"empty\">Nothing waiting for review.</p>';\nconst html = `<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Carousel review queue</title><style>body{font-family:system-ui,sans-serif;background:#f4f4f5;color:#18181b;margin:0;padding:16px}h1{font-size:20px}.card{background:#fff;border-radius:12px;padding:16px;margin:0 0 16px;box-shadow:0 1px 3px #0001}.meta{color:#71717a;font-size:13px}.slides{display:flex;gap:8px;overflow-x:auto}.slides img{width:220px;height:220px;object-fit:cover;border-radius:8px;flex:none}pre{white-space:pre-wrap;font-family:inherit;background:#fafafa;padding:8px;border-radius:6px}.actions{display:flex;gap:8px;margin-top:12px}.actions a{padding:10px 18px;border-radius:8px;color:#fff;text-decoration:none;font-weight:600}.ok{background:#16a34a}.no{background:#dc2626}.empty{color:#71717a}</style></head><body><h1>Carousel review queue (${posts.length})</h1>${body}</body></html>`;\nreturn [{ json: { html } }];"
+      }
+    },
+    {
+      "id": "7da621bf-936a-4bf7-a80c-9e9df85f17c1",
+      "name": "Respond Review Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1480,
+        260
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "0c2d20ed-c6db-46fd-8ca0-40dc13b380c0",
+      "name": "Respond 403",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1000,
+        440
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403
+        }
+      }
+    },
+    {
+      "id": "0c194555-75e3-4ff7-b0f3-b1158528b41f",
+      "name": "Get Post For Decision",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        600
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.query?.post ?? \"missing\" }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3bda3ebf-3197-4d59-b589-62bc806ee4e0",
+      "name": "Decision Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.review_token ?? \"\" }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.review_token }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "={{ $('Server Settings').first().json.query?.token ?? '' }}"
+            },
+            {
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "pending_approval"
+            },
+            {
+              "leftValue": "={{ ['approve','reject'].includes($('Server Settings').first().json.query?.action) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "231ca958-1f79-41e4-ae8a-275031963a92",
+      "name": "Save Decision",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        540
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.post_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $('Server Settings').first().json.query.action === 'approve' ? 'approved' : 'rejected' }}",
+            "approved_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approved_at",
+              "displayName": "approved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2f77669d-e1f2-499b-9bb6-c1ec67e6dc0a",
+      "name": "Respond Decision Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1480,
+        540
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body style=\"font-family:system-ui;padding:24px\"><h2>{{ $('Server Settings').first().json.query.action === 'approve' ? 'Approved. It will go out on the next publish run.' : 'Rejected. It will not be posted.' }}</h2><p>Post {{ $('Get Post For Decision').first().json.post_key }}</p></body></html>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "331f1d1c-86ca-4a41-b3d0-c6e497332d38",
+      "name": "Respond Invalid Decision",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1240,
+        720
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "This link is invalid or the post was already reviewed.",
+        "options": {
+          "responseCode": 409
+        }
+      }
+    },
+    {
+      "id": "d84d5401-8c5b-4714-8a9c-60d8b4c496ee",
+      "name": "Sticky Note 253e4956",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -420
+      ],
+      "parameters": {
+        "content": "## Media & Review Server\n**Media route** serves generated JPEGs from the `carousel_images` data table at a public HTTPS URL, which Instagram and TikTok pull from. It can also serve the TikTok URL-prefix verification file.\n\n**Review route** `GET /webhook/carousel-review?key=...` shows pending carousels with Approve / Reject links.\n\n**Decision route** checks the per-post token and moves the post to `approved` or `rejected`.\n\nSet the values in **Server Settings** after the first save.",
+        "color": 4,
+        "width": 520,
+        "height": 300
+      }
+    }
+  ],
+  "connections": {
+    "GET Media File": {
+      "main": [
+        [
+          {
+            "node": "Server Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Server Settings": {
+      "main": [
+        [
+          {
+            "node": "Route Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Review Page": {
+      "main": [
+        [
+          {
+            "node": "Server Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Review Decision": {
+      "main": [
+        [
+          {
+            "node": "Server Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Request": {
+      "main": [
+        [
+          {
+            "node": "Is TikTok Verification File?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Review Key Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Post For Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is TikTok Verification File?": {
+      "main": [
+        [
+          {
+            "node": "Respond Verification File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lookup Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Image": {
+      "main": [
+        [
+          {
+            "node": "Image Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Found?": {
+      "main": [
+        [
+          {
+            "node": "Decode Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 404",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decode Image": {
+      "main": [
+        [
+          {
+            "node": "Respond Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Key Valid?": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Posts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 403",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Posts": {
+      "main": [
+        [
+          {
+            "node": "Build Review Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Review Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Review Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Post For Decision": {
+      "main": [
+        [
+          {
+            "node": "Decision Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Valid?": {
+      "main": [
+        [
+          {
+            "node": "Save Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Invalid Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Decision": {
+      "main": [
+        [
+          {
+            "node": "Respond Decision Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
