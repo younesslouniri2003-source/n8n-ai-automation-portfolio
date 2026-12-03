@@ -109,20 +109,48 @@ About 1,500 to 1,800 tokens per answer. **Not yet tested:** the form upload path
 
 ## 6. Measured impact
 
-> Fill this in with your own numbers after testing. Don't publish estimates as measurements.
+Evaluated on **3 Dec 2026** with a 20-question test set: 15 questions answerable from the docs and 5 that are not. Each question ran as a fresh chat session against the live workflow (n8n executions 13 to 32), and every answer was checked by hand against the source articles.
 
-| Metric | How to measure | Result |
+| Metric | Result | How it was measured |
 |---|---|---|
-| Answer accuracy | Run a 20-question test set (15 answerable, 5 not). Count correct + correctly-refused. | _x / 20_ |
-| Hallucination rate | Answers stating a fact not in the docs. | _x %_ |
-| Citation rate | Answers that include a correct `Sources:` line. | _x %_ |
-| Median response time | n8n execution duration across the test set. | _x s_ |
-| Cost per conversation | OpenAI usage ÷ conversations. | _$x_ |
-| Deflection rate | Conversations resolved without a ticket ÷ all conversations. | _x %_ |
+| **Answer accuracy** | **20 / 20** | 15/15 answerable questions correct, 5/5 unanswerable questions correctly declined with a human handoff offered |
+| **Hallucination rate** | **0 %** | No answer stated a price, limit, date or policy that isn't in the docs |
+| **Citation rate** | **100 %** | 15/15 factual answers ended with the correct `Sources:` file; 0/5 "not found" answers listed a fake source |
+| **Median response time** | **5.8 s** | n8n execution duration, 4.8 s fastest, 6.7 s p90, 11.7 s slowest |
+| **Model cost per answer** | **≈ $0.0007** | Avg 1,418 input + 153 output tokens (n8n tracing) × gpt-5-mini list price ($0.25 / $2.00 per 1M tokens) |
+| **Deflection (test set)** | **75 %** | 15/20 questions fully resolved without a human. Production deflection depends on how well the docs cover real tickets |
 
-**Time saved (formula to show in interviews):**
-`tickets/month × deflection rate × avg handling time per ticket`.
-Example only: 1,000 tickets × 60 % × 6 min ≈ 100 agent-hours/month. Replace with your measured deflection rate.
+<details>
+<summary>Full test set</summary>
+
+| # | Question | Expected | Result |
+|---|---|---|---|
+| 1 | How much does Pro cost if I pay yearly? | $120/user/year | ✅ |
+| 2 | Support response time on Business? | 4 hours | ✅ |
+| 3 | Does Business include SSO? | Yes, SAML | ✅ |
+| 4 | Version history on Pro? | 180 days | ✅ |
+| 5 | How long is the password reset link valid? | 60 minutes | ✅ |
+| 6 | How do I turn on 2FA? | Settings > Security, authenticator app | ✅ |
+| 7 | Refund for unused days on a monthly plan? | No partial-month refunds | ✅ |
+| 8 | Charged twice by mistake? | Always refunded, 5 to 10 business days | ✅ |
+| 9 | Biggest upload on Pro? | 50 GB | ✅ |
+| 10 | Password on public links on Free? | No, Pro and Business only | ✅ |
+| 11 | Where is my data stored? | EU (Frankfurt) or US (Virginia) | ✅ |
+| 12 | SOC 2 certified, can I see the report? | Type II, report for Business under NDA | ✅ |
+| 13 | How do I download all my data? | Settings > Account > Export data | ✅ |
+| 14 | When does a downgrade take effect? | End of billing period | ✅ |
+| 15 | Can I undo an account deletion? | Irreversible after 14 days | ✅ |
+| 16 | Linux desktop app? | Not in docs → decline + offer human | ✅ |
+| 17 | Enterprise plan price? | Not in docs → decline + offer human | ✅ |
+| 18 | Slack integration? | Not in docs → decline + offer human | ✅ |
+| 19 | Support phone number? | Not in docs → decline + offer human | ✅ |
+| 20 | Student discount? | Not in docs → decline + offer human | ✅ |
+
+</details>
+
+**Caveats:** 20 questions over 5 short articles is a small test set; a larger knowledge base needs a larger one. Token counts come from n8n's tracing, and the demo ran on n8n AI credits, so the cost line uses OpenAI list prices.
+
+**Time saved:** `tickets/month × deflection × avg handling time`. For example, 1,000 tickets × 75 % × 6 min ≈ **75 agent-hours/month**. That uses the test-set deflection, so treat it as an illustration until it's measured on real tickets.
 
 ## 7. Limitations and next steps
 
