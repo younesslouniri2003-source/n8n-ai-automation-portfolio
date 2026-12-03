@@ -1,0 +1,218 @@
+{
+  "name": "RAG Support Bot - 1. Knowledge Base Ingestion",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Add a document to the support knowledge base",
+        "formDescription": "Upload a PDF, TXT or DOCX file. It is split into chunks, embedded and made searchable by the support chatbot.",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Document", "fieldName": "document", "fieldType": "file", "multipleFiles": false, "acceptFileTypes": ".pdf,.txt,.docx", "requiredField": true },
+            { "fieldLabel": "Category", "fieldName": "category", "fieldType": "dropdown", "requiredField": true, "fieldOptions": { "values": [{ "option": "Billing" }, { "option": "Account" }, { "option": "Product" }, { "option": "Security" }, { "option": "Other" }] } },
+            { "fieldLabel": "Your email", "fieldName": "uploaded_by", "fieldType": "email", "requiredField": true }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Index document",
+          "respondWithOptions": { "values": { "respondWith": "text", "formSubmittedText": "Indexed. The support bot can now answer questions from this document." } }
+        }
+      },
+      "id": "220499b8-7435-4dcd-a6eb-87385c92a11f",
+      "name": "Upload Knowledge Doc",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [240, 200],
+      "webhookId": "6083c127-11c8-4df9-b06c-f2ab1ec0464d"
+    },
+    {
+      "parameters": { "mode": "insert", "memoryKey": { "__rl": true, "mode": "id", "value": "support_kb" }, "clearStore": false },
+      "id": "b317a0f7-d73f-4428-9bdf-4f08ac2d3e14",
+      "name": "Insert into Knowledge Base",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [520, 200],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": { "model": "text-embedding-3-small" },
+      "id": "c49a615b-242f-40bd-8e3e-f384b1e409cf",
+      "name": "Embeddings (upload)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [440, 420]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "binaryMode": "specificField",
+        "binaryDataKey": "document",
+        "loader": "auto",
+        "textSplittingMode": "custom",
+        "options": {
+          "splitPages": true,
+          "metadata": {
+            "metadataValues": [
+              { "name": "source", "value": "={{ $('Upload Knowledge Doc').first().json.document?.[0]?.filename ?? 'uploaded-file' }}" },
+              { "name": "category", "value": "={{ $('Upload Knowledge Doc').first().json.category ?? 'Other' }}" }
+            ]
+          }
+        }
+      },
+      "id": "fb841b70-6437-4f23-9d7e-51099b74cd25",
+      "name": "Load Uploaded File",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [620, 420]
+    },
+    {
+      "parameters": { "chunkSize": 1000, "chunkOverlap": 150 },
+      "id": "d40befd3-631f-4d61-ae70-3a4a42057a32",
+      "name": "Chunk Text (upload)",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [640, 560]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": { "__rl": true, "mode": "list", "value": "", "cachedResultName": "support_kb_documents" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "file_name": "={{ $('Upload Knowledge Doc').first().json.document?.[0]?.filename ?? 'uploaded-file' }}",
+            "category": "={{ $('Upload Knowledge Doc').first().json.category }}",
+            "uploaded_by": "={{ $('Upload Knowledge Doc').first().json.uploaded_by }}",
+            "chunks_indexed": "={{ $input.all().length }}"
+          },
+          "schema": [
+            { "id": "file_name", "displayName": "file_name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "category", "displayName": "category", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "uploaded_by", "displayName": "uploaded_by", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "chunks_indexed", "displayName": "chunks_indexed", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true }
+          ]
+        }
+      },
+      "id": "37efb496-9962-43e7-ba2b-4484308e0c30",
+      "name": "Log Indexed Document",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [820, 200],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "f7dec950-5082-4516-a139-4d4dbad3096b",
+      "name": "Seed Sample Knowledge Base",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 800]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Demo knowledge base for \"Nimbus Cloud\", a fictional file-storage SaaS.\n// Replace these with your own articles, or use the upload form above.\nconst articles = [\n  {\n    source: 'pricing-and-plans.md',\n    category: 'Billing',\n    text: 'Nimbus Cloud plans. Free: 5 GB storage, 1 user, community support. Pro: $12 per user per month billed monthly, or $120 per user per year billed annually (2 months free). Pro includes 2 TB per user, version history for 180 days and email support with a 24-hour response time. Business: $25 per user per month, unlimited storage, SSO (SAML), admin audit logs, version history for 365 days and priority support with a 4-hour response time. Plans can be upgraded at any time; the price difference is prorated to the day. Downgrades take effect at the end of the current billing period.'\n  },\n  {\n    source: 'refund-policy.md',\n    category: 'Billing',\n    text: 'Refund policy. Annual plans can be refunded in full within 30 days of purchase. After 30 days, annual plans are not refundable, but you can cancel auto-renewal at any time from Settings > Billing. Monthly plans are not refunded for partial months; cancelling stops the next charge. Refunds are returned to the original payment method within 5 to 10 business days. Duplicate charges caused by a billing error are always refunded. To request a refund, contact support with your invoice number.'\n  },\n  {\n    source: 'account-security.md',\n    category: 'Security',\n    text: 'Resetting your password. Go to nimbus.example/login and click Forgot password. Enter your account email and we send a reset link valid for 60 minutes. If you do not receive it, check spam and make sure the email matches your account. Two-factor authentication (2FA) can be enabled under Settings > Security using an authenticator app. If you lose access to your 2FA device, use one of your 10 backup codes. If you have no backup codes, support must verify your identity before disabling 2FA; this cannot be done through chat and requires a human agent.'\n  },\n  {\n    source: 'file-sharing.md',\n    category: 'Product',\n    text: 'Sharing files. Right-click any file or folder and choose Share. You can invite people by email with Viewer or Editor access, or create a public link. Public links can be protected with a password and an expiry date on Pro and Business plans. The maximum single file upload size is 50 GB on Pro and Business and 2 GB on Free. Deleted files stay in Trash for 30 days on Free and for the length of your version history on paid plans, after which they are permanently deleted.'\n  },\n  {\n    source: 'data-and-privacy.md',\n    category: 'Security',\n    text: 'Data security and privacy. All files are encrypted in transit with TLS 1.3 and at rest with AES-256. Data is stored in EU (Frankfurt) or US (Virginia) regions; Business customers choose their region at sign-up. Nimbus Cloud is GDPR compliant and SOC 2 Type II certified; the report is available to Business customers under NDA. To export all your data, go to Settings > Account > Export data. To delete your account permanently, go to Settings > Account > Delete account; deletion is irreversible after 14 days.'\n  }\n];\n\nreturn articles.map(a => ({ json: a }));"
+      },
+      "id": "10538eb9-6186-481a-a64a-73ab8268ec01",
+      "name": "Sample Help Center Articles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 800]
+    },
+    {
+      "parameters": { "mode": "insert", "memoryKey": { "__rl": true, "mode": "id", "value": "support_kb" }, "clearStore": true },
+      "id": "db20abed-b771-425d-a34f-85bde6175783",
+      "name": "Reset and Insert Sample Docs",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [800, 800],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": { "model": "text-embedding-3-small" },
+      "id": "3a086338-0584-444c-ad8e-606655516ca8",
+      "name": "Embeddings (seed)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [720, 1020]
+    },
+    {
+      "parameters": {
+        "dataType": "json",
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              { "name": "source", "value": "={{ $json.source }}" },
+              { "name": "category", "value": "={{ $json.category }}" }
+            ]
+          }
+        }
+      },
+      "id": "cd6a2441-1463-43e1-9173-bc0cd74a6e7e",
+      "name": "Load Article Text",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [900, 1020]
+    },
+    {
+      "parameters": { "chunkSize": 1000, "chunkOverlap": 150 },
+      "id": "b4d780a1-8f40-42d4-908a-16b81c8a3928",
+      "name": "Chunk Text (seed)",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [920, 1160]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Upload path\nAnyone on the team uploads a PDF, TXT or DOCX through the form. The file is chunked (1000 chars, 150 overlap), embedded with text-embedding-3-small and added to the `support_kb` vector store. Each chunk keeps its file name as `source` so the bot can cite it. A row is logged in the `support_kb_documents` data table.",
+        "color": 4,
+        "width": 736,
+        "height": 224
+      },
+      "id": "b4013e12-0c38-4a66-9687-ced47f41f621",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [208, 112]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Demo seed path\nClick **Execute workflow** on this trigger to load 5 sample help-center articles for the fictional company Nimbus Cloud. This **clears** the store first, so it is safe to re-run without creating duplicates.\n\n`support_kb` is a Simple Vector Store: it lives in n8n memory and is shared with the chat workflow by key. It is wiped when n8n restarts. Swap it for Supabase / Pinecone / Qdrant for production.",
+        "color": 5,
+        "width": 848,
+        "height": 224
+      },
+      "id": "d321e8ab-3732-4487-bb45-4da7a13b95df",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [208, 704]
+    }
+  ],
+  "connections": {
+    "Upload Knowledge Doc": { "main": [[{ "node": "Insert into Knowledge Base", "type": "main", "index": 0 }]] },
+    "Insert into Knowledge Base": { "main": [[{ "node": "Log Indexed Document", "type": "main", "index": 0 }]] },
+    "Embeddings (upload)": { "ai_embedding": [[{ "node": "Insert into Knowledge Base", "type": "ai_embedding", "index": 0 }]] },
+    "Load Uploaded File": { "ai_document": [[{ "node": "Insert into Knowledge Base", "type": "ai_document", "index": 0 }]] },
+    "Chunk Text (upload)": { "ai_textSplitter": [[{ "node": "Load Uploaded File", "type": "ai_textSplitter", "index": 0 }]] },
+    "Seed Sample Knowledge Base": { "main": [[{ "node": "Sample Help Center Articles", "type": "main", "index": 0 }]] },
+    "Sample Help Center Articles": { "main": [[{ "node": "Reset and Insert Sample Docs", "type": "main", "index": 0 }]] },
+    "Embeddings (seed)": { "ai_embedding": [[{ "node": "Reset and Insert Sample Docs", "type": "ai_embedding", "index": 0 }]] },
+    "Load Article Text": { "ai_document": [[{ "node": "Reset and Insert Sample Docs", "type": "ai_document", "index": 0 }]] },
+    "Chunk Text (seed)": { "ai_textSplitter": [[{ "node": "Load Article Text", "type": "ai_textSplitter", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "meta": {}
+}
