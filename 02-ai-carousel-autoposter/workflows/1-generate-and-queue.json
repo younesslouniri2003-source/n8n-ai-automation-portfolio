@@ -1,0 +1,963 @@
+{
+  "name": "AI Carousel - 1. Generate & Queue",
+  "nodes": [
+    {
+      "id": "7a62563a-fef7-4852-9ae3-7f0417ee1e2c",
+      "name": "Daily 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "07e62f14-273d-4e8b-954d-a979201a811a",
+      "name": "Carousel Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "niche",
+              "type": "string",
+              "value": "Practical AI and productivity tips for students and young professionals"
+            },
+            {
+              "id": "c2",
+              "name": "audience",
+              "type": "string",
+              "value": "Students and early-career people aged 18-30 who want to work smarter with AI tools"
+            },
+            {
+              "id": "c3",
+              "name": "visual_style",
+              "type": "string",
+              "value": "Clean editorial 3D illustration, soft pastel gradient background, consistent soft studio lighting, modern and friendly, plenty of negative space"
+            },
+            {
+              "id": "c4",
+              "name": "slide_count",
+              "type": "number",
+              "value": 3
+            },
+            {
+              "id": "c5",
+              "name": "require_approval",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "c6",
+              "name": "min_qa_score",
+              "type": "number",
+              "value": 7
+            },
+            {
+              "id": "c7",
+              "name": "language",
+              "type": "string",
+              "value": "English"
+            },
+            {
+              "id": "c8",
+              "name": "review_page_url",
+              "type": "string",
+              "value": "https://YOUR_INSTANCE.app.n8n.cloud/webhook/carousel-review?key=YOUR_REVIEW_KEY"
+            },
+            {
+              "id": "c9",
+              "name": "image_provider",
+              "type": "string",
+              "value": "gemini"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af56b3bd-87fe-471c-beda-de2820935a10",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "95f2b8f2-7c83-4be4-96ef-9cdcb7b2b90c",
+      "name": "Get Recent Themes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "returnAll": false,
+        "limit": 20,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8dcd5aa4-524c-4494-927d-f515515b4eb1",
+      "name": "Plan Carousel Concept",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "resource": "text",
+        "operation": "message",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "role": "user",
+              "content": "=Plan today's Instagram + TikTok photo carousel.\n\nNiche: {{ $(\"Carousel Settings\").first().json.niche }}\nAudience: {{ $(\"Carousel Settings\").first().json.audience }}\nLanguage: {{ $(\"Carousel Settings\").first().json.language }}\nNumber of slides: {{ $(\"Carousel Settings\").first().json.slide_count }}\nVisual style: {{ $(\"Carousel Settings\").first().json.visual_style }}\n\nThemes already used (do NOT repeat or closely paraphrase): {{ $input.all().map(i => i.json.theme).filter(Boolean).join(\" | \") || \"none yet\" }}\n\nRules:\n- Slide 1 is the scroll-stopping hook. The middle slides give one concrete, actionable tip each. The last slide is a takeaway plus a soft call to action (save / follow).\n- Each slide has a short headline (max 6 words) that will be rendered INSIDE the image, so keep it short, simple and correctly spelled.\n- image_prompt describes the scene only (subject, composition, colours). Do not mention brands, logos, real people or celebrities.\n- visual_anchor is one sentence describing the shared look (palette, character or object, lighting) so all slides look like one series.\n- ig_caption: 80-150 words, line breaks allowed, no hashtags inside it.\n- tiktok_title: max 80 characters.\n- tiktok_description: max 300 characters, no hashtags inside it.\n- hashtags: 5-8 relevant hashtags without the # sign.\n\nReturn ONLY valid JSON with this exact shape:\n{\"theme\": string, \"hook\": string, \"visual_anchor\": string, \"slides\": [{\"slide\": number, \"headline\": string, \"image_prompt\": string, \"alt_text\": string}], \"ig_caption\": string, \"tiktok_title\": string, \"tiktok_description\": string, \"hashtags\": [string]}"
+            }
+          ]
+        },
+        "simplify": true,
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {
+          "systemMessage": "You are a senior social media content strategist and art director. You write accurate, helpful, non-clickbait content and you never invent statistics.",
+          "temperature": 0.9,
+          "maxOutputTokens": 8000
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "c25c147a-7cd2-4d0e-8ab0-61473b1f831e",
+      "name": "Parse & Validate Concept",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Carousel Settings').first().json;\nconst res = $input.first().json;\nconst parts = res?.content?.parts ?? [];\nlet text = parts.filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join('').trim();\ntext = text.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\nlet c;\ntry { c = JSON.parse(text); } catch (e) { throw new Error('Concept planner did not return valid JSON: ' + text.slice(0, 300)); }\nconst n = Number(cfg.slide_count) || 3;\nfor (const k of ['theme', 'hook', 'visual_anchor', 'ig_caption', 'tiktok_title', 'tiktok_description']) {\n  if (typeof c[k] !== 'string' || !c[k].trim()) throw new Error(`Concept is missing \"${k}\"`);\n}\nif (!Array.isArray(c.slides) || c.slides.length < n) throw new Error(`Expected ${n} slides, got ${Array.isArray(c.slides) ? c.slides.length : 0}`);\nconst slides = c.slides.slice(0, n);\nslides.forEach((s, i) => { if (!s.image_prompt || !s.headline) throw new Error(`Slide ${i + 1} is missing headline or image_prompt`); });\nconst tags = (Array.isArray(c.hashtags) ? c.hashtags : []).map((t) => '#' + String(t).replace(/^#/, '').replace(/[^\\p{L}\\p{N}_]/gu, '')).filter((t) => t.length > 1).slice(0, 8);\nconst rand = (len) => Array.from({ length: len }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');\nconst postKey = `${$now.toFormat('yyyyLLdd-HHmm')}-${rand(4)}`;\nconst reviewToken = rand(24);\nconst igCaption = `${c.ig_caption.trim()}\\n\\n${tags.join(' ')}`.slice(0, 2200);\nconst tiktokTitle = c.tiktok_title.trim().slice(0, 90);\nconst tiktokDescription = `${c.tiktok_description.trim()} ${tags.join(' ')}`.slice(0, 2000);\nreturn slides.map((s, i) => ({\n  json: {\n    post_key: postKey,\n    review_token: reviewToken,\n    slide: i + 1,\n    slide_count: n,\n    image_key: `${postKey}-${i + 1}`,\n    headline: String(s.headline).trim(),\n    alt_text: String(s.alt_text || s.headline).trim(),\n    image_prompt: `${cfg.visual_style}. Series look: ${c.visual_anchor}. Slide ${i + 1} of ${n} of an Instagram carousel. Scene: ${s.image_prompt}. Render the headline text \\\"${String(s.headline).trim()}\\\" exactly once, large, clean sans-serif typography, perfectly spelled, high contrast, inside the safe area. Square 1:1 composition. No watermarks, no logos, no extra text.`,\n    theme: c.theme.trim(),\n    hook: c.hook.trim(),\n    ig_caption: igCaption,\n    tiktok_title: tiktokTitle,\n    tiktok_description: tiktokDescription\n  }\n}));"
+      }
+    },
+    {
+      "id": "98729a82-1884-4489-b042-4bdcf6ee3067",
+      "name": "Generate Slide (Nano Banana)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        -60
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "generate",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "models/gemini-3.1-flash-image-preview"
+        },
+        "prompt": "={{ $json.image_prompt }}",
+        "options": {
+          "binaryPropertyOutput": "data"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "9f30b60a-9aea-4099-999a-72e0247cf5ae",
+      "name": "Resize to 1080 JPEG",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        100
+      ],
+      "parameters": {
+        "operation": "resize",
+        "dataPropertyName": "data",
+        "width": 1080,
+        "height": 1080,
+        "resizeOption": "maximumArea",
+        "options": {
+          "format": "jpeg",
+          "quality": 88,
+          "fileName": "={{ $('Parse & Validate Concept').item.json.image_key }}.jpg"
+        }
+      }
+    },
+    {
+      "id": "c8f4555d-7f5b-4b3b-86f7-a0b3d424eaac",
+      "name": "Encode Slide",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const meta = $('Parse & Validate Concept').all();\nconst out = [];\nfor (let i = 0; i < $input.all().length; i++) {\n  const item = $input.all()[i];\n  if (!item.binary || !item.binary.data) throw new Error(`Slide ${i + 1}: no image binary was produced`);\n  const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n  if (buf.length > 8 * 1024 * 1024) throw new Error(`Slide ${i + 1}: JPEG is ${buf.length} bytes, over the 8 MB limit`);\n  out.push({ json: { ...meta[i].json, bytes: buf.length, data_b64: buf.toString('base64') }, binary: item.binary });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "6c7e5ab4-1d9f-4305-94c7-b3faa550aeca",
+      "name": "QA Check Slide",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        2160,
+        100
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "inputType": "base64",
+        "binaryPropertyName": "data",
+        "text": "=You are a strict quality reviewer for a brand social media account. Review this generated carousel slide.\n\nExpected headline text (must appear exactly, correctly spelled): \"{{ $json.headline }}\"\nIntended scene: {{ $json.image_prompt }}\n\nScore 1-10 considering: headline present and spelled exactly right, no garbled or extra text, matches the intended scene, no anatomical or visual artifacts, looks professional, and is safe for a general audience (no logos, real people, violence or sexual content).\n\nReturn ONLY JSON: {\"score\": number, \"text_correct\": boolean, \"safe\": boolean, \"issues\": string}",
+        "simplify": true,
+        "options": {
+          "detail": "low",
+          "maxTokens": 2500
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "723296db-0134-4f4e-90da-e53e924f2888",
+      "name": "Score Slides",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const encoded = $('Encode Slide').all();\nconst texts = (v, acc = []) => {\n  if (v == null) return acc;\n  if (Array.isArray(v)) { v.forEach((x) => texts(x, acc)); return acc; }\n  if (typeof v === 'object') { for (const [k, x] of Object.entries(v)) { if (k === 'text' && typeof x === 'string') acc.push(x); else texts(x, acc); } }\n  return acc;\n};\nreturn $input.all().map((item, i) => {\n  const raw = texts(item.json).join('\\n').replace(/```(?:json)?/gi, '');\n  let qa = null;\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { qa = JSON.parse(m[0]); } catch (e) { qa = null; } }\n  const score = qa && Number.isFinite(Number(qa.score)) ? Math.max(0, Math.min(10, Number(qa.score))) : 0;\n  const safe = qa ? qa.safe !== false : false;\n  const textOk = qa ? qa.text_correct !== false : false;\n  const notes = qa ? String(qa.issues ?? '').slice(0, 500) : 'QA response could not be parsed';\n  return { json: { ...encoded[i].json, qa_score: score, qa_safe: safe, qa_text_correct: textOk, qa_notes: notes } };\n});"
+      }
+    },
+    {
+      "id": "dae98db5-6031-45c8-8662-247b367a3c5a",
+      "name": "Save Slide Images",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_images"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "post_key": "={{ $json.post_key }}",
+            "slide": "={{ $json.slide }}",
+            "image_key": "={{ $json.image_key }}",
+            "mime_type": "image/jpeg",
+            "data_b64": "={{ $json.data_b64 }}",
+            "prompt": "={{ $json.image_prompt }}",
+            "qa_score": "={{ $json.qa_score }}",
+            "qa_notes": "={{ $json.qa_notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "post_key",
+              "displayName": "post_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slide",
+              "displayName": "slide",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image_key",
+              "displayName": "image_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data_b64",
+              "displayName": "data_b64",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "prompt",
+              "displayName": "prompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "qa_score",
+              "displayName": "qa_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "qa_notes",
+              "displayName": "qa_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7f20562c-99ff-4459-813a-6fa2eedbbc19",
+      "name": "Decide Post Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Carousel Settings').first().json;\nconst slides = $('Score Slides').all().map((i) => i.json);\nconst first = slides[0];\nconst scores = slides.map((s) => s.qa_score);\nconst avg = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;\nconst min = Math.min(...scores);\nconst allSafe = slides.every((s) => s.qa_safe);\nconst allText = slides.every((s) => s.qa_text_correct);\nconst passed = allSafe && allText && min >= Number(cfg.min_qa_score);\nconst status = passed ? (cfg.require_approval ? 'pending_approval' : 'approved') : 'rejected_qa';\nconst reasons = slides.filter((s) => !s.qa_safe || !s.qa_text_correct || s.qa_score < Number(cfg.min_qa_score)).map((s) => `slide ${s.slide}: ${s.qa_score}/10 ${s.qa_notes}`).join(' | ');\nreturn [{ json: {\n  post_key: first.post_key,\n  status,\n  theme: first.theme,\n  hook: first.hook,\n  ig_caption: first.ig_caption,\n  tiktok_title: first.tiktok_title,\n  tiktok_description: first.tiktok_description,\n  slide_count: slides.length,\n  qa_avg_score: avg,\n  qa_min_score: min,\n  review_token: first.review_token,\n  error: passed ? '' : `QA gate failed: ${reasons}`.slice(0, 1000),\n  review_page_url: cfg.review_page_url\n} }];"
+      }
+    },
+    {
+      "id": "b01b0891-e237-4a9f-b58d-73e99bc629b0",
+      "name": "Queue Carousel Post",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3120,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "carousel_posts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "post_key": "={{ $json.post_key }}",
+            "status": "={{ $json.status }}",
+            "theme": "={{ $json.theme }}",
+            "hook": "={{ $json.hook }}",
+            "ig_caption": "={{ $json.ig_caption }}",
+            "tiktok_title": "={{ $json.tiktok_title }}",
+            "tiktok_description": "={{ $json.tiktok_description }}",
+            "slide_count": "={{ $json.slide_count }}",
+            "qa_avg_score": "={{ $json.qa_avg_score }}",
+            "review_token": "={{ $json.review_token }}",
+            "error": "={{ $json.error }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "post_key",
+              "displayName": "post_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "theme",
+              "displayName": "theme",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hook",
+              "displayName": "hook",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ig_caption",
+              "displayName": "ig_caption",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tiktok_title",
+              "displayName": "tiktok_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tiktok_description",
+              "displayName": "tiktok_description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slide_count",
+              "displayName": "slide_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "qa_avg_score",
+              "displayName": "qa_avg_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_token",
+              "displayName": "review_token",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "00a8fde3-7bca-48e1-bf2a-5cf74de51563",
+      "name": "Run Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "post_key",
+              "value": "={{ $('Decide Post Status').item.json.post_key }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "status",
+              "value": "={{ $('Decide Post Status').item.json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "qa_avg_score",
+              "value": "={{ $('Decide Post Status').item.json.qa_avg_score }}",
+              "type": "number"
+            },
+            {
+              "id": "r4",
+              "name": "next_step",
+              "value": "={{ $('Decide Post Status').item.json.status === 'pending_approval' ? 'Review it at ' + $('Decide Post Status').item.json.review_page_url : ($('Decide Post Status').item.json.status === 'approved' ? 'Will be posted on the next publish run' : 'Rejected by QA: ' + $('Decide Post Status').item.json.error) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0ed00c4c-690d-4abb-adf8-658c6e347998",
+      "name": "Sticky Note ad37cc4f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ],
+      "parameters": {
+        "content": "## 1. Generate & Queue\nDaily at 09:00: Gemini plans a fresh carousel concept (avoiding recent themes), Nano Banana renders each slide with its headline, slides are resized to 1080px JPEG, GPT vision scores each slide, and the post is queued as `pending_approval` (or `rejected_qa`).\n\nImages are stored as base64 in the `carousel_images` data table and served publicly by workflow 2.",
+        "color": 5,
+        "width": 560,
+        "height": 240
+      }
+    },
+    {
+      "id": "9de3a0fc-df22-457b-9d5c-4e936ce89a56",
+      "name": "Image Provider",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1200,
+        100
+      ],
+      "parameters": {
+        "options": {},
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Carousel Settings').first().json.image_provider }}",
+                    "operator": {
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "gemini"
+                  }
+                ],
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                }
+              },
+              "outputKey": "gemini",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Carousel Settings').first().json.image_provider }}",
+                    "operator": {
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "openai"
+                  }
+                ],
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                }
+              },
+              "outputKey": "openai",
+              "renameOutput": true
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Carousel Settings').first().json.image_provider }}",
+                    "operator": {
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "demo"
+                  }
+                ],
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                }
+              },
+              "outputKey": "demo",
+              "renameOutput": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "26bff125-c6b2-491e-9e99-dcf189502061",
+      "name": "Generate Slide (OpenAI fallback)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1440,
+        260
+      ],
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-image-1"
+        },
+        "operation": "generate",
+        "options": {
+          "binaryPropertyOutput": "data",
+          "quality": "medium",
+          "size": "1024x1024"
+        },
+        "prompt": "={{ $json.image_prompt }}",
+        "resource": "image"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "cbd4fb4d-1451-4bd5-91ec-dd85519af06e",
+      "name": "Placeholder Image (demo mode)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        420
+      ],
+      "parameters": {
+        "method": "GET",
+        "options": {
+          "response": {
+            "response": {
+              "outputPropertyName": "data",
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        },
+        "url": "=https://picsum.photos/seed/{{ $json.image_key }}/1024/1024"
+      }
+    }
+  ],
+  "connections": {
+    "Daily 09:00": {
+      "main": [
+        [
+          {
+            "node": "Carousel Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carousel Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Recent Themes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Carousel Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recent Themes": {
+      "main": [
+        [
+          {
+            "node": "Plan Carousel Concept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Carousel Concept": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate Concept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Slide (Nano Banana)": {
+      "main": [
+        [
+          {
+            "node": "Resize to 1080 JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resize to 1080 JPEG": {
+      "main": [
+        [
+          {
+            "node": "Encode Slide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encode Slide": {
+      "main": [
+        [
+          {
+            "node": "QA Check Slide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA Check Slide": {
+      "main": [
+        [
+          {
+            "node": "Score Slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Slides": {
+      "main": [
+        [
+          {
+            "node": "Save Slide Images",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Slide Images": {
+      "main": [
+        [
+          {
+            "node": "Decide Post Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Post Status": {
+      "main": [
+        [
+          {
+            "node": "Queue Carousel Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue Carousel Post": {
+      "main": [
+        [
+          {
+            "node": "Run Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Validate Concept": {
+      "main": [
+        [
+          {
+            "node": "Image Provider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Provider": {
+      "main": [
+        [
+          {
+            "node": "Generate Slide (Nano Banana)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Slide (OpenAI fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Placeholder Image (demo mode)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Slide (OpenAI fallback)": {
+      "main": [
+        [
+          {
+            "node": "Resize to 1080 JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Placeholder Image (demo mode)": {
+      "main": [
+        [
+          {
+            "node": "Resize to 1080 JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
