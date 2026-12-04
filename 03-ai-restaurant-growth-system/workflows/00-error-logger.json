@@ -1,0 +1,77 @@
+{
+  "id": "rgEmberThyme0000",
+  "name": "RG 00 \u00b7 Error Logger",
+  "nodes": [
+    {
+      "id": "81e22a06-a81e-46bb-9d8f-39543038d8e8",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1e737bb9-5fd0-4f20-96fa-94a78c5d9e93",
+      "name": "Log error + alert staff",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.job_log_error($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify({ workflow_name: $json.workflow?.name, node_name: $json.execution?.lastNodeExecuted, message: $json.execution?.error?.message ?? $json.trigger?.error?.message ?? \"unknown error\", execution_id: $json.execution?.id, execution_url: $json.execution?.url }) }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "5a4851c1-65bc-479a-b111-065e317fc1e2",
+      "name": "Sticky Note 5a4851c1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## Error logger\nSet this workflow as the **Error workflow** of RG 01 to RG 08 (Workflow settings).\nEvery failed production execution is stored in `rg.automation_errors` and a staff alert is queued in the outbox (sent by RG 07).",
+        "color": 3,
+        "width": 416,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Log error + alert staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  },
+  "active": false
+}

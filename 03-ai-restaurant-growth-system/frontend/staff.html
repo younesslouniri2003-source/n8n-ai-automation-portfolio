@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Board · Ember &amp; Thyme</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Staff board<small id="who">Sign in with your staff token</small></div>
+  <button class="ghost" id="logout" hidden>Sign out</button>
+</header>
+
+<main class="wrap" id="login">
+  <form class="card" id="loginForm">
+    <h1>Staff sign-in</h1>
+    <p class="muted small">Each employee has a personal token (stored hashed in the database). Demo token: <code>demo-staff-token-change-me</code></p>
+    <label for="token">Staff token</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <div class="field-error" id="loginError" role="alert"></div>
+    <button type="submit" style="margin-top:12px">Sign in</button>
+  </form>
+</main>
+
+<main class="wrap wide hidden" id="board">
+  <div class="row" style="align-items:flex-start;gap:14px">
+    <section style="flex:2 1 420px">
+      <div class="row" style="justify-content:space-between"><h2 style="flex:0 1 auto">Open orders</h2><span class="small muted" id="refreshed" style="flex:0 0 auto"></span></div>
+      <div id="orders"></div>
+    </section>
+    <aside style="flex:1 1 300px">
+      <div class="card"><h2>Alerts</h2><div id="alerts" class="small"></div></div>
+      <div class="card"><h2>Close a table</h2>
+        <p class="small muted">When guests leave: completes their visit, awards points, schedules the review request and checks referrals.</p>
+        <div class="row"><select id="closeTable" aria-label="Table"></select><button id="closeBtn" style="flex:0 0 auto">Close</button></div>
+        <div id="closeResult" class="small" style="margin-top:8px"></div>
+      </div>
+      <div class="card"><h2>Rewards</h2>
+        <label for="lookupPhone">Find a member by phone</label>
+        <div class="row"><input id="lookupPhone" type="tel" placeholder="06 12 34 56 78"><button id="lookupBtn" class="secondary" style="flex:0 0 auto">Find</button></div>
+        <div id="lookupResult" class="small" style="margin-top:8px"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <form id="redeemForm">
+          <label for="code">Reward code</label><input id="code" required placeholder="WLC-XXXX-XXXX" autocomplete="off">
+          <label for="last4">Last 4 digits of the guest's phone</label><input id="last4" required inputmode="numeric" maxlength="4" pattern="\d{4}">
+          <label for="redeemTable">Table</label><select id="redeemTable"></select>
+          <button type="submit" style="margin-top:12px;width:100%">Redeem</button>
+          <div id="redeemResult" class="small" style="margin-top:8px" role="status"></div>
+        </form>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(() => {
+  const { api, store, euros, esc, $, $$, toast } = RG;
+  let token = store.get('rg_staff_token') || '';
+  const call = (path, body) => api(path, body, { headers: { 'x-staff-token': token } });
+  const NEXT = { submitted: ['accepted', 'cancelled'], accepted: ['preparing', 'cancelled'], preparing: ['served'], served: [] };
+  const TABLES = Array.from({ length: 16 }, (_, i) => `T${String(i + 1).padStart(2, '0')}`);
+  ['#closeTable', '#redeemTable'].forEach((s) => { $(s).innerHTML = TABLES.map((t) => `<option>${t}</option>`).join(''); });
+  let timer = null;
+
+  async function refresh() {
+    const r = await call('rg/staff/board', {});
+    if (r.http === 401) { signOut('Your token is not valid.'); return false; }
+    if (r.http !== 200) { toast(r.message || 'Board unavailable', 'error'); return false; }
+    $('#who').textContent = `${r.staff.name} · ${r.staff.role}`;
+    $('#refreshed').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+    $('#orders').innerHTML = r.orders.length ? r.orders.map((o) => `<article class="card">
+        <div class="row" style="justify-content:space-between"><h3 style="flex:0 1 auto">#${o.order_number} · ${esc(o.table)}</h3><span class="status ${esc(o.status)}" style="flex:0 0 auto">${esc(o.status)}</span></div>
+        <p class="small muted">${new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${o.customer_first_name ? ` · member: ${esc(o.customer_first_name)}` : ' · guest'} · ${euros(o.subtotal_cents)}</p>
+        <table>${(o.items || []).map((i) => `<tr><td style="width:2.5em"><b>${i.quantity}×</b></td><td>${esc(i.name)}${(i.modifiers || []).length ? `<div class="muted">${esc(i.modifiers.map((m) => (m && m.name) || m).join(', '))}</div>` : ''}${i.note ? `<div class="muted">“${esc(i.note)}”</div>` : ''}</td></tr>`).join('')}</table>
+        ${o.note ? `<p class="notice small" style="margin-top:8px">${esc(o.note)}</p>` : ''}
+        <div class="row" style="margin-top:10px">${(NEXT[o.status] || []).map((s) => `<button class="small-btn ${s === 'cancelled' ? 'secondary' : ''}" data-order="${o.order_id}" data-status="${s}">${s === 'cancelled' ? 'Cancel' : 'Mark ' + s}</button>`).join('')}</div>
+      </article>`).join('') : '<div class="card muted">No open orders.</div>';
+    $$('[data-order]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      const x = await call('rg/staff/order-status', { order_id: b.dataset.order, status: b.dataset.status });
+      if (x.http !== 200) toast(x.message || 'Could not update', 'error');
+      refresh();
+    });
+    $('#alerts').innerHTML = r.alerts.length ? r.alerts.map((a) => `<p><b>${esc(a.table || '')}</b> ${esc(a.message)}<br><span class="muted">${esc(a.kind)} · ${new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></p>`).join('') : '<p class="muted">No alerts.</p>';
+    return true;
+  }
+
+  async function signIn(t) {
+    token = t;
+    if (!(await refresh())) return;
+    store.set('rg_staff_token', token);
+    $('#login').classList.add('hidden'); $('#board').classList.remove('hidden'); $('#logout').hidden = false;
+    clearInterval(timer); timer = setInterval(refresh, 15000);
+  }
+  function signOut(msg) {
+    store.del('rg_staff_token'); token = ''; clearInterval(timer);
+    $('#board').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#logout').hidden = true;
+    $('#who').textContent = 'Sign in with your staff token'; $('#loginError').textContent = msg || '';
+  }
+  $('#loginForm').onsubmit = (e) => { e.preventDefault(); $('#loginError').textContent = ''; signIn($('#token').value.trim()); };
+  $('#logout').onclick = () => signOut();
+
+  $('#closeBtn').onclick = async () => {
+    const r = await call('rg/staff/close-table', { table_code: $('#closeTable').value });
+    if (r.http !== 200) { $('#closeResult').innerHTML = `<p class="notice">${esc(r.message || 'Error')}</p>`; return; }
+    $('#closeResult').innerHTML = r.visits.length ? r.visits.map((v) => `<p class="success">Visit closed (${euros(v.total_cents || 0)})${v.points_awarded ? ` · +${v.points_awarded} pts` : ''}${v.referral?.result === 'rewarded' ? ' · referral rewarded 🎉' : ''}</p>`).join('') : '<p class="muted">No open visits at this table.</p>';
+    refresh();
+  };
+  $('#lookupBtn').onclick = async () => {
+    const r = await call('rg/staff/lookup', { phone: $('#lookupPhone').value });
+    $('#lookupResult').innerHTML = r.http === 200
+      ? `<p><b>${esc(r.name)}</b> (${esc(r.phone_masked)}) · ${r.points} pts · ${esc(r.tier || '')} · ${r.completed_visits} visits</p>${r.rewards.map((w) => `<p>• ${esc(w.title)}: code ending <b>${esc(w.code_hint)}</b>, until ${esc(w.valid_until_local)}</p>`).join('') || '<p class="muted">No active rewards.</p>'}`
+      : `<p class="notice">${esc(r.message || 'Not found')}</p>`;
+  };
+  $('#redeemForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await call('rg/staff/redeem', { code: $('#code').value, phone_last4: $('#last4').value, table_code: $('#redeemTable').value });
+    $('#redeemResult').innerHTML = r.http === 200
+      ? `<p class="success">✅ Redeemed: <b>${esc(r.redeemed.title)}</b>${r.points_awarded ? ` · +${r.points_awarded} pts` : ''}</p>`
+      : `<p class="notice">${esc(r.message || 'Could not redeem')}</p>`;
+    if (r.http === 200) { $('#code').value = ''; $('#last4').value = ''; }
+  };
+
+  if (token) signIn(token);
+})();
+</script>
+</body>
+</html>

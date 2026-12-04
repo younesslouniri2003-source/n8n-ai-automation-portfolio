@@ -1,0 +1,752 @@
+{
+  "id": "rgEmberThyme0003",
+  "name": "RG 03 \u00b7 Ordering & POS API",
+  "nodes": [
+    {
+      "id": "deadd113-2c44-4510-a352-86374fbae115",
+      "name": "POST /rg/order",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/order",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "55946d63-d044-4a1b-a8c4-3269dcf83e98"
+    },
+    {
+      "id": "70cd1502-08e6-4c17-954d-96cf5e473b8f",
+      "name": "Prepare: place order",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_place_order",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ session_id: $json.body?.session_id, table_code: $json.body?.table_code, device_token: $json.body?.device_token, idempotency_key: $json.body?.idempotency_key, note: String($json.body?.note ?? \"\").slice(0, 280), items: Array.isArray($json.body?.items) ? $json.body.items.slice(0, 30).map(i => ({ menu_item_id: i.menu_item_id, quantity: i.quantity, modifiers: Array.isArray(i.modifiers) ? i.modifiers.slice(0, 10) : [], note: String(i.note ?? \"\").slice(0, 140) })) : [] }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8fe761bf-407a-45cb-bb3f-1f5f786b6a15",
+      "name": "Call DB function",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.{{ $json.fn }}($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ $json.payload }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "433b12fa-4028-4f1c-9fb3-7f8e29340d1a",
+      "name": "POST /rg/staff/board",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/staff/board",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "d50dd02c-7c4e-4f79-beab-80ddfcb7fe23"
+    },
+    {
+      "id": "e28e8d0c-9365-43c0-951a-ab7b4b7cbb3d",
+      "name": "Prepare: order board",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_staff_board",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ staff_token: $json.headers?.[\"x-staff-token\"] }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2b77f1c2-052f-4df7-b736-54c86de445c2",
+      "name": "POST /rg/staff/order-status",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/staff/order-status",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "d7573ac1-a650-4354-90a2-84f21de93108"
+    },
+    {
+      "id": "d062426f-699d-4bf3-a7f1-531bf0699069",
+      "name": "Prepare: order status",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_staff_order_status",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ staff_token: $json.headers?.[\"x-staff-token\"], order_id: $json.body?.order_id, status: $json.body?.status }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8e265199-86d5-4acb-b15c-145865f1a6e6",
+      "name": "POST /rg/staff/close-table",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        600
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/staff/close-table",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "55674cd7-051a-4d7e-9471-2695c8746b1c"
+    },
+    {
+      "id": "dbf432bb-91d2-42ce-9b39-5f27733d7ee7",
+      "name": "Prepare: close table",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        600
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_staff_close_table",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ staff_token: $json.headers?.[\"x-staff-token\"], table_code: $json.body?.table_code }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4f3e6f8e-eb8b-4c47-af07-345779e8cab3",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.r }}",
+        "options": {
+          "responseCode": "={{ $json.r.http_status }}"
+        }
+      }
+    },
+    {
+      "id": "f31afb3c-0ae2-4b67-a977-70424d0e3a7a",
+      "name": "New order?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1020,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.r?.http_status === 201 && $json.r?.order_id != null && $json.r?.duplicate === false }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "3988a98f-5d37-4bbe-8b68-b7c57389d288",
+      "name": "POS Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1260,
+        120
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "provider",
+              "name": "pos_provider",
+              "value": "none",
+              "type": "string"
+            },
+            {
+              "id": "dry",
+              "name": "pos_dry_run",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "loc",
+              "name": "square_location_id",
+              "value": "YOUR_SQUARE_LOCATION_ID",
+              "type": "string"
+            },
+            {
+              "id": "cur",
+              "name": "currency",
+              "value": "EUR",
+              "type": "string"
+            },
+            {
+              "id": "ver",
+              "name": "square_api_version",
+              "value": "2025-10-16",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "85f7c8fe-9987-406a-a3c7-7ba6d0c71dc8",
+      "name": "Route to POS",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1500,
+        120
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "none",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.pos_provider }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "none"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "square dry run",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.pos_provider === \"square\" && $json.pos_dry_run === true }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "square live",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.pos_provider === \"square\" && $json.pos_dry_run !== true }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "45ee0760-6836-4819-8070-2da73c592499",
+      "name": "Built-in order board (no POS)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        -20
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c06ff816-d63f-48da-af67-67a67c95f5a3",
+      "name": "Build Square order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        120
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Maps our order to a Square CreateOrder body (ad-hoc line items, prices from OUR database).\nconst o = $json.r;\nconst body = {\n  idempotency_key: o.order_id,\n  order: {\n    location_id: $json.square_location_id,\n    reference_id: String(o.order_number),\n    source: { name: 'Table QR app' },\n    line_items: (o.items || []).map(i => ({\n      name: i.name,\n      quantity: String(i.quantity),\n      note: [ (i.modifiers || []).map(m => m.name).join(', '), i.note ].filter(Boolean).join(' | ').slice(0, 500) || undefined,\n      base_price_money: { amount: i.unit_price_cents, currency: $json.currency }\n    }))\n  }\n};\nreturn { json: { order_id: o.order_id, square_api_version: $json.square_api_version, square_body: body, preview: 'POS dry run: would send ' + body.order.line_items.length + ' line(s) to Square' } };"
+      }
+    },
+    {
+      "id": "98fff97c-8c72-49f3-a907-dd977bd12aac",
+      "name": "POS dry run (log only)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6b9716d2-c841-4d72-85fd-5e8b290ea69b",
+      "name": "Build Square order (live)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const o = $json.r;\nconst body = {\n  idempotency_key: o.order_id,\n  order: {\n    location_id: $json.square_location_id,\n    reference_id: String(o.order_number),\n    source: { name: 'Table QR app' },\n    line_items: (o.items || []).map(i => ({\n      name: i.name,\n      quantity: String(i.quantity),\n      note: [ (i.modifiers || []).map(m => m.name).join(', '), i.note ].filter(Boolean).join(' | ').slice(0, 500) || undefined,\n      base_price_money: { amount: i.unit_price_cents, currency: $json.currency }\n    }))\n  }\n};\nreturn { json: { order_id: o.order_id, square_api_version: $json.square_api_version, square_body: body } };"
+      }
+    },
+    {
+      "id": "7f13e007-1581-4109-be6b-d4b1c938d7d5",
+      "name": "Square: CreateOrder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2000,
+        280
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://connect.squareup.com/v2/orders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Square-Version",
+              "value": "={{ $json.square_api_version }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.square_body) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "REPLACE_WITH_SQUARE_CREDENTIAL",
+          "name": "Square access token"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "18028f6c-d3c6-492c-aab5-4b9d6ae7fc1d",
+      "name": "Save POS order id",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2240,
+        280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.job_set_pos_ref($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify({ order_id: $(\"Build Square order (live)\").item.json.order_id, provider: \"square\", pos_order_id: $json.order?.id }) }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      }
+    },
+    {
+      "id": "58c51afe-7100-4b47-8046-ae013fe4c96c",
+      "name": "Respond 500",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"http_status\":500,\"error\":\"server_error\",\"message\":\"Something went wrong. Please ask a member of staff.\"}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    },
+    {
+      "id": "2122d212-5780-43f2-8a54-e44e569decea",
+      "name": "Sticky Note 2122d212",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -420
+      ],
+      "parameters": {
+        "content": "## 03 \u00b7 Ordering & POS\n- **/rg/order** (guest): prices are recomputed from the menu table (client prices ignored), unavailable dishes refused, `idempotency_key` makes double taps safe. The order is attached to the table, the visit and the member profile, a staff alert + staff email are queued.\n- **/rg/staff/board**, **/rg/staff/order-status** (submitted > accepted > preparing > served), **/rg/staff/close-table** (completes the visit: loyalty points, review request, referral qualification).\n- **POS**: default is the built-in order board. A Square CreateOrder adapter is included **dry-run and untested**: confirm the request body against Square docs before enabling. Toast and Lightspeed need partner access, so they are not wired.",
+        "color": 7,
+        "width": 640,
+        "height": 380
+      }
+    }
+  ],
+  "connections": {
+    "POST /rg/order": {
+      "main": [
+        [
+          {
+            "node": "Prepare: place order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: place order": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call DB function": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/staff/board": {
+      "main": [
+        [
+          {
+            "node": "Prepare: order board",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: order board": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/staff/order-status": {
+      "main": [
+        [
+          {
+            "node": "Prepare: order status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: order status": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/staff/close-table": {
+      "main": [
+        [
+          {
+            "node": "Prepare: close table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: close table": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond": {
+      "main": [
+        [
+          {
+            "node": "New order?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New order?": {
+      "main": [
+        [
+          {
+            "node": "POS Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POS Settings": {
+      "main": [
+        [
+          {
+            "node": "Route to POS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route to POS": {
+      "main": [
+        [
+          {
+            "node": "Built-in order board (no POS)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Square order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Square order (live)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Square order": {
+      "main": [
+        [
+          {
+            "node": "POS dry run (log only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Square order (live)": {
+      "main": [
+        [
+          {
+            "node": "Square: CreateOrder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Square: CreateOrder": {
+      "main": [
+        [
+          {
+            "node": "Save POS order id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "rgEmberThyme0000"
+  },
+  "active": false
+}

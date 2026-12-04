@@ -1,0 +1,248 @@
+{
+  "id": "rgEmberThyme0004",
+  "name": "RG 04 \u00b7 Staff Rewards & Loyalty API",
+  "nodes": [
+    {
+      "id": "d2166892-841c-415d-8847-0abd634221eb",
+      "name": "POST /rg/staff/lookup",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/staff/lookup",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "f6e4e755-f9e5-40ba-82b4-64cebd1fb2fe"
+    },
+    {
+      "id": "eec8ed63-20d5-4946-a9f1-90924ae2304d",
+      "name": "Prepare: customer lookup",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_staff_lookup",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ staff_token: $json.headers?.[\"x-staff-token\"], phone: $json.body?.phone }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "150e34d1-b25a-4331-a31e-7a2848c044c2",
+      "name": "Call DB function",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        520,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.{{ $json.fn }}($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ $json.payload }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4369b638-3cbb-4ad9-bca8-18afb88bc75e",
+      "name": "POST /rg/staff/redeem",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/staff/redeem",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "87107056-29c0-48d7-8303-4a285950d1a1"
+    },
+    {
+      "id": "e3146998-fbcd-4397-9c6d-c5bb1d90baf3",
+      "name": "Prepare: redeem reward",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_staff_redeem",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ staff_token: $json.headers?.[\"x-staff-token\"], code: $json.body?.code, phone_last4: $json.body?.phone_last4, table_code: $json.body?.table_code }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ba45c309-647a-425a-93f2-92b361962f5b",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.r }}",
+        "options": {
+          "responseCode": "={{ $json.r.http_status }}"
+        }
+      }
+    },
+    {
+      "id": "ed5854c6-4907-4892-a664-05134f28b3b3",
+      "name": "Respond 500",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"http_status\":500,\"error\":\"server_error\",\"message\":\"Something went wrong. Please ask a member of staff.\"}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    },
+    {
+      "id": "9c8578d3-de07-45ac-b4e3-3cb78da2caeb",
+      "name": "Sticky Note 9c8578d3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -340
+      ],
+      "parameters": {
+        "content": "## 04 \u00b7 Staff rewards & loyalty API\nUsed by the staff page (header `x-staff-token`, one token per employee, hashed in the DB).\n\n- **/rg/staff/lookup** find a member by phone: points, tier, active rewards (code hints only), referral code\n- **/rg/staff/redeem** redeem a code. The guest must also give the **last 4 digits of their phone**: a code alone is not proof of identity. Checks validity window, single use (row lock + UNIQUE), brute force (10 failures / 10 min), then awards loyalty points from `rg.loyalty_rules`.",
+        "color": 7,
+        "width": 560,
+        "height": 300
+      }
+    }
+  ],
+  "connections": {
+    "POST /rg/staff/lookup": {
+      "main": [
+        [
+          {
+            "node": "Prepare: customer lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: customer lookup": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call DB function": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/staff/redeem": {
+      "main": [
+        [
+          {
+            "node": "Prepare: redeem reward",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: redeem reward": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "rgEmberThyme0000"
+  },
+  "active": false
+}

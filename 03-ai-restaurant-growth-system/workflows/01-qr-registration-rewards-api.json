@@ -1,0 +1,319 @@
+{
+  "id": "rgEmberThyme0001",
+  "name": "RG 01 \u00b7 QR Registration & Rewards API",
+  "nodes": [
+    {
+      "id": "d3eb944a-2194-460a-b497-df0911bfe33f",
+      "name": "POST /rg/scan",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/scan",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "328bf7ac-13bd-4ee6-b965-c9e2539eb4dd"
+    },
+    {
+      "id": "0c26b9ff-981c-455a-8cbd-e17c7b9c2be4",
+      "name": "Prepare: log scan",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_log_scan",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ session_id: $json.body?.session_id, table_code: $json.body?.table_code, choice: $json.body?.choice, referral_code: $json.body?.referral_code }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4c42cd19-58bf-410e-8ad6-f509662e4690",
+      "name": "Call DB function",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.{{ $json.fn }}($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ $json.payload }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "be637552-af6e-4241-b897-e016f74bb1f1",
+      "name": "POST /rg/register",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/register",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "69e4c42a-7707-4406-97e3-d716aac3acd1"
+    },
+    {
+      "id": "67aef963-fe06-4ae4-86da-60e303fad26e",
+      "name": "Prepare: register",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_register",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ session_id: $json.body?.session_id, table_code: $json.body?.table_code, full_name: String($json.body?.full_name ?? \"\").slice(0, 200), phone: String($json.body?.phone ?? \"\").slice(0, 40), email: String($json.body?.email ?? \"\").slice(0, 254), date_of_birth: $json.body?.date_of_birth, marketing_consent: $json.body?.marketing_consent === true, consent_text_version: $json.body?.consent_text_version, referral_code: $json.body?.referral_code, device_token: $json.body?.device_token }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "df505dc5-63b9-42fc-b1ed-d240608208a2",
+      "name": "POST /rg/me",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/me",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "9cfb7893-3906-42ee-9519-8f173be28e3a"
+    },
+    {
+      "id": "1b07d781-0ea1-4039-b82f-993db132b6f1",
+      "name": "Prepare: my rewards",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_me",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ device_token: $json.body?.device_token }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "58e042aa-13f5-4bad-aa16-362ad985857f",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.r }}",
+        "options": {
+          "responseCode": "={{ $json.r.http_status }}"
+        }
+      }
+    },
+    {
+      "id": "9bae74af-57fa-461f-9ce3-7757ea76a20e",
+      "name": "Respond 500",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"http_status\":500,\"error\":\"server_error\",\"message\":\"Something went wrong. Please ask a member of staff.\"}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    },
+    {
+      "id": "767fd3f5-ed38-4136-b2b0-ce55cbe2daa0",
+      "name": "Sticky Note 767fd3f5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -340
+      ],
+      "parameters": {
+        "content": "## 01 \u00b7 QR registration & rewards API\nPublic endpoints of the table QR web app.\n\n- **/rg/scan** logs the scan and the YES/NO choice (funnel analytics)\n- **/rg/register** validates, de-duplicates (phone/email), creates the profile, issues the 24-day appetizer code, opens the visit, records referral codes\n- **/rg/me** \"my rewards\" for the device that registered\n\nBusiness rules live in Postgres (`rg.api_*`), inside one transaction each, so double taps and retries are safe. In production set *Allowed origins* to the frontend domain.",
+        "color": 7,
+        "width": 560,
+        "height": 300
+      }
+    }
+  ],
+  "connections": {
+    "POST /rg/scan": {
+      "main": [
+        [
+          {
+            "node": "Prepare: log scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: log scan": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call DB function": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/register": {
+      "main": [
+        [
+          {
+            "node": "Prepare: register",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: register": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/me": {
+      "main": [
+        [
+          {
+            "node": "Prepare: my rewards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: my rewards": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "rgEmberThyme0000"
+  },
+  "active": false
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Visit · Ember &amp; Thyme</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="brand" id="brand">Ember &amp; Thyme<small>Your feedback</small></div></header>
+<main class="wrap">
+  <div class="card" id="box"><p class="muted">Loading…</p></div>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(async () => {
+  const { api, esc, $, $$, params } = RG;
+  const token = params.get('token') || '';
+  const box = $('#box');
+  const ctx = await api('rg/review-context', { token });
+  if (ctx.http !== 200) { box.innerHTML = `<h1>Link not valid</h1><p class="muted">${esc(ctx.message || 'This review link is not valid.')}</p>`; return; }
+  if (ctx.already_submitted) { box.innerHTML = '<h1>Thank you!</h1><p class="muted">We already have your feedback for this visit.</p>'; return; }
+  let rating = 0;
+  box.innerHTML = `<h1>How was your visit, ${esc(ctx.first_name)}?</h1>
+    <p class="muted small">Your visit on ${esc(ctx.visit_date)} at ${esc(ctx.restaurant_name)}</p>
+    <div class="stars" role="radiogroup" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="false" aria-label="${n} star${n > 1 ? 's' : ''}" data-n="${n}">★</button>`).join('')}</div>
+    <label for="comment">Anything you'd like to tell us? <span class="muted">(optional)</span></label>
+    <textarea id="comment" rows="4" maxlength="2000"></textarea>
+    <div class="field-error" id="err" role="alert"></div>
+    <button id="send" style="margin-top:12px">Send feedback</button>`;
+  $$('.stars button').forEach((b) => b.onclick = () => {
+    rating = Number(b.dataset.n);
+    $$('.stars button').forEach((x) => { const on = Number(x.dataset.n) <= rating; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(Number(x.dataset.n) === rating)); });
+  });
+  $('#send').onclick = async () => {
+    if (!rating) { $('#err').textContent = 'Please choose 1 to 5 stars.'; return; }
+    const r = await api('rg/review', { token, rating, comment: $('#comment').value });
+    if (r.http !== 201) { $('#err').textContent = r.message || 'Could not send your feedback.'; return; }
+    // The public review link is shown to every guest, whatever the rating (no review gating).
+    box.innerHTML = `<h1>Thank you!</h1><p>Your feedback goes straight to our team.</p>
+      ${r.public_review_url ? `<p class="muted">If you have a minute, you can also share your experience publicly:</p><a class="btn" href="${esc(r.public_review_url)}" target="_blank" rel="noopener">Leave a public review</a>` : ''}`;
+  };
+})();
+</script>
+</body>
+</html>
