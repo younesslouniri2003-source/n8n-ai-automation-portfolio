@@ -6,10 +6,11 @@ Production-style AI automations built with **n8n**, LLMs and real business logic
 |---|---|---|---|
 | 01 | [RAG Customer Support Chatbot](01-rag-support-chatbot/) | Answers customer questions only from company docs, cites sources, remembers the conversation and escalates to a human with a ready-made ticket. | ✅ Built and tested |
 | 02 | [AI Carousel Autoposter](02-ai-carousel-autoposter/) | Plans a daily 3-slide carousel, renders it with Gemini Nano Banana, quality-checks every slide with GPT vision, waits for one-tap approval and publishes to Instagram and TikTok. | ✅ Built, tested in dry run |
-| 03 | AI Inbox Triage Agent | Classifies incoming email, drafts replies, logs to a sheet and alerts on urgent messages. | 🔜 Next |
-| 04 | Lead Enrichment & Outreach | Researches new leads, scores them with an LLM and drafts personalized outreach. | 🔜 Planned |
-| 05 | CV Screening Pipeline | Parses resumes, scores them against a job description and books interviews. | 🔜 Planned |
-| 06 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
+| 03 | [AI Restaurant Growth System](03-ai-restaurant-growth-system/) | QR opt-in rewards, an AI menu host grounded in a verified allergen database, table ordering, birthday/reminder/review automations and a referral loop, on 9 n8n workflows plus a PostgreSQL rules engine. | ✅ Built, tested end to end (dry run) |
+| 04 | AI Inbox Triage Agent | Classifies incoming email, drafts replies, logs to a sheet and alerts on urgent messages. | 🔜 Next |
+| 05 | Lead Enrichment & Outreach | Researches new leads, scores them with an LLM and drafts personalized outreach. | 🔜 Planned |
+| 06 | CV Screening Pipeline | Parses resumes, scores them against a job description and books interviews. | 🔜 Planned |
+| 07 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
 
 ## How each project is documented
 
@@ -20,7 +21,7 @@ Every folder contains:
 
 ## Stack
 
-n8n · OpenAI (gpt-5-mini, text-embedding-3-small) · Google Gemini (2.5 Flash, Nano Banana) · Instagram Graph API · TikTok Content Posting API · AI Agent + tools · vector stores · n8n Data Tables · Form & Chat triggers
+n8n · PostgreSQL / Supabase · OpenAI (gpt-5-mini, text-embedding-3-small) · Google Gemini (2.5 Flash, Nano Banana) · Instagram Graph API · TikTok Content Posting API · AI Agent + tools · vector stores · n8n Data Tables · Form & Chat triggers
 
 ## Running a workflow
 

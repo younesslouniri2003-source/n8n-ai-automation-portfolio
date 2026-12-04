@@ -1,0 +1,74 @@
+
+> test:db
+> node --test --test-reporter=spec db-business-rules.test.mjs
+
+▶ 1. Registration, validation and de-duplication
+  ✔ valid registration creates profile, welcome reward (24 days), visit, consent and confirmation (27.553105ms)
+  ✔ invalid fields are rejected with per-field messages (2.409905ms)
+  ✔ under minimum age is rejected (1.878992ms)
+  ✔ unknown table is rejected (0.815038ms)
+  ✔ same phone in another format => no duplicate profile, no second reward, nothing revealed (6.914813ms)
+  ✔ same email (different case) => existing profile (4.656961ms)
+  ✔ 10 parallel submissions of the same person create exactly one profile (42.664978ms)
+  ✔ QR scan "no" is logged for the funnel without personal data (3.62489ms)
+✔ 1. Registration, validation and de-duplication (692.867759ms)
+▶ 2. Reward redemption: ownership, timing, single use, brute force
+  ✔ cannot redeem on the registration day ("next visit") (2.95138ms)
+  ✔ wrong phone digits => rejected (code alone is not identity) (2.443639ms)
+  ✔ invalid staff token => 401 (0.553997ms)
+  ✔ valid redemption (lower-case, no dashes) => redeemed, visit, +25 points (4.037647ms)
+  ✔ second redemption => 409 already redeemed (1.006597ms)
+  ✔ parallel redemption of one code => exactly one success (29.589229ms)
+  ✔ brute force: after 10 failures in 10 minutes the staff token is throttled (7.575085ms)
+✔ 2. Reward redemption: ownership, timing, single use, brute force (512.828242ms)
+▶ 3. 24-day expiry, single 7-day extension, reminders, no duplicates
+  ✔ day 24 (still valid): nothing is extended or expired (12.61801ms)
+  ✔ day 25: unredeemed rewards are extended by 7 days, reminder queued at 10:00 local (8.350937ms)
+  ✔ redeemed reward was not extended and got no reminder (1.068252ms)
+  ✔ running the job again the same day changes nothing (idempotent) (1.702224ms)
+  ✔ reminder respects consent: no-consent customer is skipped at send time (5.127152ms)
+  ✔ extended reward is redeemable during the extension (1.894091ms)
+  ✔ after the extension ends the reward expires and is never extended twice (3.025673ms)
+  ✔ an old reward (job was down past the grace window) expires without extension (7.177402ms)
+✔ 3. 24-day expiry, single 7-day extension, reminders, no duplicates (477.845003ms)
+▶ 4. Birthday campaign
+  ✔ customer whose birthday is in 7 days gets one message + one reward; rerun adds nothing (30.588327ms)
+  ✔ three days later the 10-day customer enters the 7-day window (5.155226ms)
+  ✔ 29 February birthday is celebrated on 28 February in a non-leap year (10.853143ms)
+✔ 4. Birthday campaign (517.894431ms)
+▶ 5. Ordering, staff board, visit completion, loyalty and reviews
+  ✔ order is priced server-side (client prices ignored), with modifiers (14.924107ms)
+  ✔ retrying the same submit (same idempotency key) does not create a second order (1.253658ms)
+  ✔ unavailable dish and unknown option are refused (7.04074ms)
+  ✔ anonymous guest (said NO) can order without personal data (3.264167ms)
+  ✔ staff status flow enforces valid transitions (6.716337ms)
+  ✔ closing the table completes the visit: points, review request (delayed), referral code (10.604799ms)
+  ✔ review: stored once, public link offered to every rating, low rating alerts staff (4.462012ms)
+  ✔ "my rewards" for the registered device (3.502422ms)
+✔ 5. Ordering, staff board, visit completion, loyalty and reviews (500.363202ms)
+▶ 6. Referral cycle and fraud prevention
+  ✔ self-referral from the referrer's own device is rejected (5.650455ms)
+  ✔ existing customer using a code => rejected (existing_customer) (6.199218ms)
+  ✔ unknown code => registration still works, referral rejected (3.453627ms)
+  ✔ friend registers with the code on a later day, both at the same table => both rewarded once (16.570744ms)
+  ✔ the same friend can never trigger a second referral reward (2.349174ms)
+  ✔ friend whose referrer was NOT at the table stays pending, then expires after 30 days (9.448187ms)
+✔ 6. Referral cycle and fraud prevention (541.440037ms)
+▶ 7. Notification outbox, unsubscribe, AI chat log, dashboard, permissions, GDPR
+  ✔ claim -> dry_run scrubs the reward code; nothing is claimed twice (6.216421ms)
+  ✔ failed send is retried with backoff; a crashed "sending" row is recovered after its lock (11.227844ms)
+  ✔ unsubscribe records consent withdrawal and cancels queued marketing (4.488312ms)
+  ✔ AI chat: context has the verified menu; unknown dish ids dropped; escalation alerts staff (max 3/h) (16.90084ms)
+  ✔ dashboard requires a manager token and returns the funnel (7.561762ms)
+  ✔ n8n role cannot read tables directly, only call functions (1.352263ms)
+  ✔ GDPR erasure removes personal data and cancels rewards (3.003625ms)
+✔ 7. Notification outbox, unsubscribe, AI chat log, dashboard, permissions, GDPR (500.873749ms)
+ℹ tests 47
+ℹ suites 7
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3845.61449
+EXIT 0

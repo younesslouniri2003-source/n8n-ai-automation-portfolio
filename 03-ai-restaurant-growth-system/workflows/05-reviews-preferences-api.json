@@ -1,0 +1,319 @@
+{
+  "id": "rgEmberThyme0005",
+  "name": "RG 05 \u00b7 Reviews & Preferences API",
+  "nodes": [
+    {
+      "id": "ab05e456-18a4-490b-9350-204955843aca",
+      "name": "POST /rg/review-context",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/review-context",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "f06aea4b-80d7-41f3-887b-5a80af5e70c2"
+    },
+    {
+      "id": "3dad8ae7-218e-40b2-a735-e89aaff96309",
+      "name": "Prepare: review context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_review_context",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ token: $json.body?.token }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c1a99a00-bc7a-468d-ad77-ba5b187cfea2",
+      "name": "Call DB function",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.{{ $json.fn }}($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ $json.payload }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ba68d3db-6d7b-4f79-bd8b-aa8b28407348",
+      "name": "POST /rg/review",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/review",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "d48d7d59-2d0b-4c85-b4d5-c920af85b533"
+    },
+    {
+      "id": "60d87af7-ef55-4664-9e37-595b12471323",
+      "name": "Prepare: submit review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_submit_review",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ token: $json.body?.token, rating: $json.body?.rating, comment: String($json.body?.comment ?? \"\").slice(0, 2000) }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "85078e3c-37db-4468-8726-743d63e40dd1",
+      "name": "POST /rg/unsubscribe",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/unsubscribe",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "04d4d3e9-ce05-48c5-bc92-4a0be87bdc92"
+    },
+    {
+      "id": "595fd6ae-bd87-414f-9662-f88a8f71c127",
+      "name": "Prepare: unsubscribe",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_unsubscribe",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ token: $json.body?.token }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "78aeb965-2496-4110-99cb-b5bf94288c89",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.r }}",
+        "options": {
+          "responseCode": "={{ $json.r.http_status }}"
+        }
+      }
+    },
+    {
+      "id": "a1224ac7-2ad4-4e9f-898e-56ed632ca7cb",
+      "name": "Respond 500",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"http_status\":500,\"error\":\"server_error\",\"message\":\"Something went wrong. Please ask a member of staff.\"}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    },
+    {
+      "id": "5b1eef2e-db15-471c-bae6-e213de1e421f",
+      "name": "Sticky Note 5b1eef2e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -340
+      ],
+      "parameters": {
+        "content": "## 05 \u00b7 Reviews & preferences API\n- **/rg/review-context** + **/rg/review**: the link in the post-visit email (one token per visit). One review per visit. Ratings of 1-2 raise a staff alert.\n- The public review link (Google etc.) is shown to **every** guest whatever the rating: selectively asking only happy guests (\"review gating\") breaks Google's review policy.\n- **/rg/unsubscribe** records the consent withdrawal (append-only history) and cancels queued marketing messages.",
+        "color": 7,
+        "width": 560,
+        "height": 300
+      }
+    }
+  ],
+  "connections": {
+    "POST /rg/review-context": {
+      "main": [
+        [
+          {
+            "node": "Prepare: review context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: review context": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call DB function": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/review": {
+      "main": [
+        [
+          {
+            "node": "Prepare: submit review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: submit review": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /rg/unsubscribe": {
+      "main": [
+        [
+          {
+            "node": "Prepare: unsubscribe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: unsubscribe": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "rgEmberThyme0000"
+  },
+  "active": false
+}

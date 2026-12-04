@@ -1,0 +1,186 @@
+{
+  "id": "rgEmberThyme0006",
+  "name": "RG 06 \u00b7 Daily Lifecycle Jobs",
+  "nodes": [
+    {
+      "id": "a3ee78e1-abb5-4016-a80d-7e88922defe6",
+      "name": "Every day 00:10",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 0,
+              "triggerAtMinute": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "81987202-339f-41d1-b1d8-6e822ae16a8b",
+      "name": "Run lifecycle jobs (one transaction)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        280,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.job_daily_lifecycle('{}'::jsonb) as r",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "9b2f5d83-165f-46bf-8ee2-2236e1619e65",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b2d88c41-bfa0-426c-bc46-db0f84ff9cc6",
+      "name": "Run summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        540,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d",
+              "name": "local_date",
+              "value": "={{ $json.r.local_date }}",
+              "type": "string"
+            },
+            {
+              "id": "e",
+              "name": "rewards_extended_with_reminder",
+              "value": "={{ $json.r.rewards_extended }}",
+              "type": "number"
+            },
+            {
+              "id": "x",
+              "name": "rewards_expired",
+              "value": "={{ $json.r.rewards_expired }}",
+              "type": "number"
+            },
+            {
+              "id": "b",
+              "name": "birthday_campaigns_queued",
+              "value": "={{ $json.r.birthday_campaigns }}",
+              "type": "number"
+            },
+            {
+              "id": "r",
+              "name": "referrals_expired",
+              "value": "={{ $json.r.referrals_expired }}",
+              "type": "number"
+            },
+            {
+              "id": "v",
+              "name": "stale_visits_closed",
+              "value": "={{ $json.r.stale_visits_closed }}",
+              "type": "number"
+            },
+            {
+              "id": "c",
+              "name": "chat_messages_deleted",
+              "value": "={{ $json.r.chat_messages_deleted }}",
+              "type": "number"
+            },
+            {
+              "id": "s",
+              "name": "skipped",
+              "value": "={{ $json.r.skipped ?? \"\" }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "670db23b-33a3-4e8f-8db4-b4b73db3dabd",
+      "name": "Sticky Note 670db23b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -380
+      ],
+      "parameters": {
+        "content": "## 06 \u00b7 Daily lifecycle jobs (00:10 restaurant time)\nOne database transaction, guarded by an advisory lock, so a double trigger or a manual re-run can never extend a reward twice or send a second birthday message:\n1. close visits left open > 12 h\n2. **unredeemed welcome rewards that just expired** (within a 3-day grace window): extend **once** by 7 days + queue the reminder for 10:00\n3. expire everything else past its end date\n4. **birthdays** in the next 7 days: birthday reward + message (UNIQUE per customer per birthday; 29 Feb -> 28 Feb)\n5. expire referrals that never qualified (30 days)\n6. delete chat transcripts older than 180 days\nAll durations are rows in `rg.settings`. Messages go to the outbox; RG 07 sends them.",
+        "color": 7,
+        "width": 720,
+        "height": 340
+      }
+    }
+  ],
+  "connections": {
+    "Every day 00:10": {
+      "main": [
+        [
+          {
+            "node": "Run lifecycle jobs (one transaction)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run lifecycle jobs (one transaction)": {
+      "main": [
+        [
+          {
+            "node": "Run summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Run lifecycle jobs (one transaction)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "rgEmberThyme0000"
+  },
+  "active": false
+}
