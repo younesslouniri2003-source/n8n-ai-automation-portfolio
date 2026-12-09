@@ -1,0 +1,571 @@
+{
+  "id": "leFlowline00002",
+  "name": "LE 02 · Send Approved Outreach",
+  "nodes": [
+    {
+      "id": "005d5791-44bf-4243-9cad-f2b430c4c5f5",
+      "name": "Weekdays 09:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 9 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "51867bf6-47cd-4ad9-a518-3396db56cebc",
+      "name": "Run now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1ec1a3fd-288f-49cd-92e6-2e24607796d1",
+      "name": "Send settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dry",
+              "name": "dry_run",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "cap",
+              "name": "daily_cap",
+              "type": "number",
+              "value": 20
+            },
+            {
+              "id": "snd",
+              "name": "sender_name",
+              "type": "string",
+              "value": "Youness from Flowline"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d8bc0c15-7ca6-4757-83dc-c376c611c8ec",
+      "name": "Get approved leads",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_leads_TABLE_ID",
+          "cachedResultName": "le_leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "approved"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": "={{ $json.daily_cap }}",
+        "orderBy": true,
+        "orderByColumn": "updatedAt",
+        "orderByDirection": "ASC"
+      }
+    },
+    {
+      "id": "c1210bd2-a48e-4a18-a000-267ccf49b9dc",
+      "name": "Contactable?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "23ecfef4-0e5c-46d3-8835-e2f5b069fda1",
+              "leftValue": "={{ $json.do_not_contact === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "560a8e81-61aa-44d2-b39e-0a5e1f0517b5",
+              "leftValue": "={{ $json.email_subject }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "bf9a0028-1a5c-45da-a661-dd98c65a59c3",
+              "leftValue": "={{ $json.email_body }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d4c180a3-db2e-431f-a012-49591e11957e",
+      "name": "Lock row (status = sending)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_leads_TABLE_ID",
+          "cachedResultName": "le_leads"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "approved"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "sending"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5c0fc042-27ac-4018-9f10-be04a5d62b19",
+      "name": "Dry run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "e0497e74-0296-40ea-9c53-39519244a1e7",
+              "leftValue": "={{ $('Send settings').first().json.dry_run }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cd82d40d-a6a3-4ed2-a1e7-c498704d0653",
+      "name": "Mark sent_dry_run",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_leads_TABLE_ID",
+          "cachedResultName": "le_leads"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Contactable?').item.json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "sent_dry_run",
+            "sent_at": "={{ $now.toISO() }}",
+            "message_id": "=dry-run-{{ $execution.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "sent_at",
+              "displayName": "sent_at",
+              "type": "dateTime",
+              "display": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "type": "string",
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a99a105d-e2fc-42e1-a94e-5bd85dd5085b",
+      "name": "Send email (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Contactable?').item.json.email }}",
+        "subject": "={{ $('Contactable?').item.json.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $('Contactable?').item.json.email_body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Send settings').first().json.sender_name }}"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_GMAIL_CREDENTIAL",
+          "name": "Gmail"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "webhookId": "2f587ace-e7dc-4844-8546-a42153fb0a1f"
+    },
+    {
+      "id": "47916918-6591-4b69-90aa-8e080c914e66",
+      "name": "Mark sent",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        150
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_leads_TABLE_ID",
+          "cachedResultName": "le_leads"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Contactable?').item.json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "sent",
+            "sent_at": "={{ $now.toISO() }}",
+            "message_id": "={{ $json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "sent_at",
+              "displayName": "sent_at",
+              "type": "dateTime",
+              "display": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "type": "string",
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "efc840d2-df95-4d18-85e2-2d0835b52208",
+      "name": "Mark send_failed",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_leads_TABLE_ID",
+          "cachedResultName": "le_leads"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Contactable?').item.json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "send_failed",
+            "last_error": "={{ String($json.error?.message ?? $json.error ?? \"send failed\").slice(0, 500) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "51f94bbd-66a1-484b-b5ce-4d36f32e2664",
+      "name": "Sticky Note f21d5e13",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -300
+      ],
+      "parameters": {
+        "content": "## 05 · Send approved outreach\nOnly rows a human set to `approved` in `le_leads` are picked up, max `daily_cap` per run. Each row is locked (`sending`) before the send so a re-run cannot double-send. **dry_run = true** by default: rows become `sent_dry_run` and nothing leaves n8n. A failed send becomes `send_failed` and is never retried automatically.",
+        "color": 4,
+        "width": 520,
+        "height": 260
+      }
+    }
+  ],
+  "connections": {
+    "Weekdays 09:30": {
+      "main": [
+        [
+          {
+            "node": "Send settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (test)": {
+      "main": [
+        [
+          {
+            "node": "Send settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send settings": {
+      "main": [
+        [
+          {
+            "node": "Get approved leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get approved leads": {
+      "main": [
+        [
+          {
+            "node": "Contactable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contactable?": {
+      "main": [
+        [
+          {
+            "node": "Lock row (status = sending)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lock row (status = sending)": {
+      "main": [
+        [
+          {
+            "node": "Dry run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry run?": {
+      "main": [
+        [
+          {
+            "node": "Mark sent_dry_run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send email (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark send_failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "leFlowline00000"
+  },
+  "active": false
+}
