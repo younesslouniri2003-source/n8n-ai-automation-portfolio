@@ -1,0 +1,792 @@
+{
+  "id": "leFlowline00001",
+  "name": "LE 01 · Lead Intake, Enrichment & Scoring",
+  "nodes": [
+    {
+      "id": "3ae45e1f-ede6-4c91-bec9-cace90cd0d74",
+      "name": "New lead form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Talk to Flowline Automation",
+        "formDescription": "Tell us a bit about you and your company. We reply within one business day.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "First name",
+              "fieldName": "first_name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Last name",
+              "fieldName": "last_name",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "Work email",
+              "fieldName": "email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Company",
+              "fieldName": "company",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "Company website",
+              "fieldName": "website",
+              "fieldType": "text",
+              "placeholder": "https://yourcompany.com"
+            },
+            {
+              "fieldLabel": "Your role",
+              "fieldName": "role",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "What would you like to automate?",
+              "fieldName": "message",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "appendAttribution": false,
+          "path": "lead-intake",
+          "buttonLabel": "Send"
+        }
+      },
+      "webhookId": "d945f5e7-1cb6-4798-ac25-b912bd7dff31"
+    },
+    {
+      "id": "4b4329c3-1372-4491-8cc6-9b2765a16ad7",
+      "name": "POST /lead (CRM or website)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "le-new-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "1f6d56a1-f503-4a41-98ef-62bf32d721cd"
+    },
+    {
+      "id": "f03e74ae-c6ad-40d1-80b2-46baffce8913",
+      "name": "Run demo leads",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a000ea2b-d0b0-4d1d-8760-f7e44cea16a5",
+      "name": "Demo leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Six demo leads that exercise every path: two real company websites (good fit),\n// a free-mail lead with no website (weak fit), an invalid email, a duplicate\n// (same email, different case) and a website that does not resolve.\n// Contact names and @example.com addresses are fictional; nothing is ever emailed.\nreturn [\n  { first_name: 'Mara', last_name: 'Lind', email: 'mara.lind@example.com', company: 'Allbirds', role: 'Head of Operations', website: 'https://www.allbirds.com', message: 'We are drowning in manual order exception handling between Shopify and our 3PL. Looking for help automating it.' },\n  { first_name: 'Tom', last_name: 'Becker', email: 'tom.becker@example.com', company: 'Plausible Analytics', role: 'Co-founder', website: 'https://plausible.io', message: '' },\n  { first_name: 'Sofia', last_name: 'Ruiz', email: 'sofia.ruiz.demo@gmail.com', company: '', role: 'Student', website: '', message: 'Just curious how n8n works, writing a thesis.' },\n  { first_name: 'Bad', last_name: 'Input', email: 'not-an-email', company: 'Nowhere Ltd', role: 'CEO', website: 'nowhere.test', message: '' },\n  { first_name: 'Tom', last_name: 'Becker', email: 'TOM.BECKER@example.com ', company: 'Plausible Analytics', role: 'Co-founder', website: 'plausible.io', message: 'duplicate submission' },\n  { first_name: 'Lena', last_name: 'Ortiz', email: 'lena.ortiz@example.com', company: 'Ghostfreight', role: 'COO', website: 'https://ghostfreight-logistics-demo-nonexistent.com', message: 'We run a 60-person freight forwarding team and want to automate quote requests.' },\n].map(l => ({ json: { ...l, source: 'demo' } }));\n"
+      }
+    },
+    {
+      "id": "95dc1ba6-59be-4bd0-8fa8-4c7ddf44a18d",
+      "name": "Settings & ICP",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg",
+              "name": "cfg",
+              "type": "object",
+              "value": "{\"seller_name\": \"Flowline Automation\", \"sender_name\": \"Youness\", \"offer\": \"We build n8n workflow automations and AI agents that remove repetitive operations work (order handling, lead routing, reporting, support triage) for small and mid-sized companies.\", \"icp_industries\": \"e-commerce / DTC brands, B2B SaaS, agencies, logistics and freight, professional services\", \"icp_company_size\": \"10 to 500 employees\", \"icp_roles\": \"founder, CEO, COO, head of operations, operations manager, CTO, head of growth, RevOps\", \"icp_disqualifiers\": \"students or job seekers, other automation agencies (competitors), no identifiable business\", \"hot_threshold\": 75, \"warm_threshold\": 50, \"max_words\": 120, \"opt_out_line\": \"If this isn't relevant, just reply \\\"no\\\" and I won't follow up.\"}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2dfa2230-91bf-4f3b-9eac-9d2db3840b25",
+      "name": "Normalize & validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Normalizes leads from the form, the webhook and the demo list into one shape,\n// validates them and removes duplicates inside the same batch.\n// Invalid leads are kept (valid=false + reason) so they are visible, not silently lost.\nconst FREE_MAIL = ['gmail.com','googlemail.com','yahoo.com','hotmail.com','outlook.com','live.com','icloud.com','me.com','aol.com','proton.me','protonmail.com','gmx.com','gmx.de','web.de','yandex.com','mail.com'];\nconst EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i;\nconst clean = v => (v === undefined || v === null) ? '' : String(v).replace(/\\s+/g, ' ').trim();\n\nconst seen = new Set();\nconst out = [];\n\nfor (const item of $input.all()) {\n  const j = item.json;\n  const cfg = j.cfg || {};\n  // Webhook payloads arrive under body, form and demo leads at the top level.\n  const src = (j.body && typeof j.body === 'object') ? j.body : j;\n\n  const lead = {\n    first_name: clean(src.first_name ?? src.firstName ?? src['First name']),\n    last_name: clean(src.last_name ?? src.lastName ?? src['Last name']),\n    email: clean(src.email ?? src.Email).toLowerCase(),\n    company: clean(src.company ?? src.Company),\n    role: clean(src.role ?? src.job_title ?? src.Role),\n    website: clean(src.website ?? src.Website),\n    lead_message: clean(src.message ?? src.Message).slice(0, 1500),\n    source: clean(src.source) || (j.body ? 'webhook' : (j.submittedAt ? 'form' : 'manual')),\n  };\n\n  const problems = [];\n  if (!EMAIL_RE.test(lead.email)) problems.push('invalid email');\n  if (!lead.first_name) problems.push('missing first name');\n\n  const emailDomain = lead.email.includes('@') ? lead.email.split('@')[1] : '';\n  const freeMail = FREE_MAIL.includes(emailDomain);\n\n  // Website: use the given one, else the email domain when it is a company domain.\n  let website = lead.website;\n  if (!website && emailDomain && !freeMail && !/example\\.(com|org|net)$/.test(emailDomain)) website = emailDomain;\n  let domain = '';\n  if (website) {\n    if (!/^https?:\\/\\//i.test(website)) website = 'https://' + website;\n    // URL is not available in the Code sandbox, so parse the host with a regex.\n    const m = website.match(/^(https?):\\/\\/([a-z0-9.-]+\\.[a-z]{2,})(?::\\d+)?(?:[\\/?#].*)?$/i);\n    if (m) {\n      domain = m[2].toLowerCase().replace(/^www\\./, '');\n      website = m[1].toLowerCase() + '://' + m[2].toLowerCase();\n    } else {\n      problems.push('invalid website');\n      website = '';\n    }\n  }\n\n  if (problems.length === 0) {\n    if (seen.has(lead.email)) problems.push('duplicate in this batch');\n    seen.add(lead.email);\n  }\n\n  out.push({\n    json: {\n      ...lead,\n      website,\n      domain,\n      free_mail: freeMail,\n      valid: problems.length === 0,\n      invalid_reason: problems.join(', '),\n      cfg,\n    },\n  });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "bc9adaae-9c1b-4d94-b989-d43dc97b9628",
+      "name": "Valid lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "6b605690-84cd-4308-a8b7-c394e277ba7a",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "390ae58a-20d5-4e74-af08-1dbd9bb89649",
+      "name": "Skip already processed",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_leads_TABLE_ID",
+          "cachedResultName": "le_leads"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e4717f53-faab-4326-a2c7-034eb03ca879",
+      "name": "Rejected input (not stored)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e",
+              "name": "email",
+              "type": "string",
+              "value": "={{ $json.email }}"
+            },
+            {
+              "id": "r",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ $json.invalid_reason }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3b7301b8-0119-4792-b16b-522d3f99b0da",
+      "name": "Has website?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "6ab02b4f-abe5-484a-8447-e1df3272e222",
+              "leftValue": "={{ $json.website }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8a719f7f-7ebd-467c-8685-b745775e7c5a",
+      "name": "Scrape website (Firecrawl)",
+      "type": "@mendable/n8n-nodes-firecrawl.firecrawl",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "resource": "Scraping",
+        "operation": "scrape",
+        "url": "={{ $json.website }}",
+        "scrapeOptions": {
+          "options": {
+            "blockAds": true,
+            "formats": {
+              "format": [
+                {
+                  "type": "markdown"
+                }
+              ]
+            },
+            "onlyMainContent": true,
+            "timeout": 30000
+          }
+        },
+        "requestOptions": {
+          "timeout": 45000
+        }
+      },
+      "credentials": {
+        "firecrawlApi": {
+          "id": "REPLACE_WITH_FIRECRAWL_CREDENTIAL",
+          "name": "Firecrawl"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "97b3cd95-e3cf-4533-b42a-5d43f8fa6b28",
+      "name": "Build research context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Combines the lead with whatever the website scrape returned and builds the\n// prompt for the research & scoring model. Runs once per lead.\nconst lead = $('Skip already processed').item.json;\nconst cfg = lead.cfg;\nconst scrape = $json || {};\n\nlet websiteText = '';\nlet researchSource = 'none';\nif (lead.website) {\n  const md = scrape.data?.markdown ?? scrape.markdown ?? '';\n  if (typeof md === 'string' && md.trim().length > 200 && !scrape.error) {\n    websiteText = md\n      .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ')          // images\n      .replace(/\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1')        // links -> text\n      .replace(/[#>*_`|]+/g, ' ')\n      .replace(/\\s+/g, ' ')\n      .trim()\n      .slice(0, 6000);\n    researchSource = 'website';\n  } else {\n    researchSource = 'website_failed';\n  }\n}\n\nconst instructions = `You are a B2B sales researcher for ${cfg.seller_name}. ${cfg.offer}\n\nYour job: research ONE inbound lead and score how well they fit our ideal customer profile (ICP).\n\nICP\n- Industries: ${cfg.icp_industries}\n- Company size: ${cfg.icp_company_size}\n- Buyer roles: ${cfg.icp_roles}\n- Disqualify: ${cfg.icp_disqualifiers}\n\nRULES\n- Use ONLY the facts in LEAD and WEBSITE_TEXT. Never invent customers, funding, headcount, tools or numbers.\n- If WEBSITE_TEXT is empty, say research was not possible and score on the lead fields only, with conservative scores.\n- personalization_hooks: up to 3 specific, verifiable facts about the company. evidence_quote MUST be copied word for word (5 to 25 words) from WEBSITE_TEXT. If you cannot quote it, do not include the hook.\n- automation_opportunities: up to 3 concrete processes this company likely runs that we could automate, tied to what the website shows.\n- Sub-scores are 0 to 10. intent_score reflects the lead's own message and role (0 = no signal, 10 = explicit request for what we sell).\n- Set disqualified=true only for a clear disqualifier, and explain it.\n- Write in English, plainly. company_summary max 2 sentences.`;\n\nconst userMessage = `LEAD\n${JSON.stringify({\n  first_name: lead.first_name, last_name: lead.last_name, role: lead.role || 'unknown',\n  company: lead.company || 'unknown', website: lead.website || 'none',\n  email_type: lead.free_mail ? 'personal (free mail)' : 'company domain',\n  message: lead.lead_message || '(no message)',\n}, null, 2)}\n\nWEBSITE_TEXT (${researchSource})\n${websiteText || '(empty)'}`;\n\nreturn { json: { ...lead, website_text: websiteText, research_source: researchSource, instructions, user_message: userMessage } };\n"
+      }
+    },
+    {
+      "id": "0ac2021b-1185-4875-9829-3620b5c78b64",
+      "name": "Research & score lead (gpt-5-mini)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "resource": "text",
+        "operation": "response",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "type": "text",
+              "role": "user",
+              "content": "={{ $json.user_message }}"
+            }
+          ]
+        },
+        "simplify": true,
+        "options": {
+          "instructions": "={{ $json.instructions }}",
+          "maxTokens": 4000,
+          "store": false,
+          "reasoning": {
+            "reasoningOptions": {
+              "effort": "low",
+              "summary": "none"
+            }
+          },
+          "textFormat": {
+            "textOptions": {
+              "type": "json_schema",
+              "name": "lead_research",
+              "strict": true,
+              "schema": "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"company_summary\", \"industry\", \"company_size_estimate\", \"automation_opportunities\", \"personalization_hooks\", \"fit\", \"intent_score\", \"disqualified\", \"disqualify_reason\", \"reasoning\"], \"properties\": {\"company_summary\": {\"type\": \"string\"}, \"industry\": {\"type\": \"string\"}, \"company_size_estimate\": {\"type\": \"string\", \"enum\": [\"1-10\", \"11-50\", \"51-200\", \"201-1000\", \"1000+\", \"unknown\"]}, \"automation_opportunities\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"area\", \"why\"], \"properties\": {\"area\": {\"type\": \"string\"}, \"why\": {\"type\": \"string\"}}}}, \"personalization_hooks\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"fact\", \"evidence_quote\"], \"properties\": {\"fact\": {\"type\": \"string\"}, \"evidence_quote\": {\"type\": \"string\"}}}}, \"fit\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"industry_fit\", \"size_fit\", \"role_fit\", \"need_fit\"], \"properties\": {\"industry_fit\": {\"type\": \"integer\"}, \"size_fit\": {\"type\": \"integer\"}, \"role_fit\": {\"type\": \"integer\"}, \"need_fit\": {\"type\": \"integer\"}}}, \"intent_score\": {\"type\": \"integer\"}, \"disqualified\": {\"type\": \"boolean\"}, \"disqualify_reason\": {\"type\": [\"string\", \"null\"]}, \"reasoning\": {\"type\": \"string\"}}}"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAI_CREDENTIAL",
+          "name": "OpenAI"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3d98f72e-c76f-4a5a-97fc-b890375156a5",
+      "name": "Validate & score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Validates the model's research JSON and turns it into a deterministic score.\n// The model gives sub-scores; the final score, tier and routing are computed here,\n// so they are explainable and can be tuned without touching the prompt.\nconst lead = $('Build research context').item.json;\nconst cfg = lead.cfg;\n\nlet raw = null;\nif (Array.isArray($json.output)) {\n  const msg = $json.output.find(o => o.type === 'message') || $json.output[0];\n  const part = (msg?.content || []).find(c => c.type === 'output_text') || msg?.content?.[0];\n  raw = part?.text ?? null;\n} else {\n  raw = $json.text ?? $json.output ?? null;\n}\nlet r = null;\ntry {\n  r = typeof raw === 'string' ? JSON.parse(raw.replace(/^\\s*```(?:json)?/i, '').replace(/```\\s*$/, '').trim()) : raw;\n} catch (e) { r = null; }\n\nconst clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(n)) ? Number(n) : lo));\nconst norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\\s+/g, ' ').trim();\n\nconst aiOk = !!(r && r.fit && typeof r.company_summary === 'string');\nconst reasons = [];\n\nlet fitScore = 0, intentScore = 0, hooks = [], opps = [];\nif (aiOk) {\n  const f = r.fit;\n  fitScore = Math.round((clamp(f.industry_fit,0,10)*0.25 + clamp(f.size_fit,0,10)*0.20 + clamp(f.role_fit,0,10)*0.30 + clamp(f.need_fit,0,10)*0.25) * 10);\n  intentScore = Math.round(clamp(r.intent_score, 0, 10) * 10);\n\n  // Anti-hallucination: keep only hooks whose quote really appears on the website.\n  const site = norm(lead.website_text);\n  for (const h of (Array.isArray(r.personalization_hooks) ? r.personalization_hooks : []).slice(0, 3)) {\n    const q = norm(h?.evidence_quote);\n    if (q.split(' ').length >= 4 && site.includes(q)) hooks.push({ fact: String(h.fact).slice(0, 240), evidence_quote: String(h.evidence_quote).slice(0, 300) });\n    else reasons.push('dropped an unverified hook');\n  }\n  opps = (Array.isArray(r.automation_opportunities) ? r.automation_opportunities : []).slice(0, 3);\n} else {\n  reasons.push('AI research failed or returned invalid JSON');\n}\n\nlet score = Math.round(fitScore * 0.7 + intentScore * 0.3);\nif (lead.free_mail) { score -= 10; reasons.push('personal email address (-10)'); }\nif (lead.research_source !== 'website') { score -= 10; reasons.push(lead.website ? 'website could not be read (-10)' : 'no website (-10)'); }\nif (aiOk && r.disqualified) { score = Math.min(score, 20); reasons.push('disqualified: ' + (r.disqualify_reason || 'no reason given')); }\nscore = clamp(score, 0, 100);\n\nlet tier = score >= cfg.hot_threshold ? 'hot' : score >= cfg.warm_threshold ? 'warm' : 'cold';\nif (aiOk && r.disqualified) tier = 'disqualified';\n\nconst confidence = !aiOk ? 'none' : lead.research_source === 'website' && hooks.length > 0 ? 'high' : lead.research_source === 'website' ? 'medium' : 'low';\n// Only draft outreach when we have a verified hook to personalize with.\nconst draft = aiOk && (tier === 'hot' || tier === 'warm') && hooks.length > 0;\nif ((tier === 'hot' || tier === 'warm') && hooks.length === 0) reasons.push('no verified hook: needs manual research before outreach');\n\nconst status = !aiOk ? 'needs_review' : draft ? 'drafting' : (tier === 'hot' || tier === 'warm') ? 'needs_review' : tier === 'disqualified' ? 'disqualified' : 'nurture';\n\nconst record = {\n  email: lead.email, status,\n  first_name: lead.first_name, last_name: lead.last_name, company: lead.company, role: lead.role,\n  website: lead.website, domain: lead.domain, source: lead.source, lead_message: lead.lead_message,\n  score, tier, fit_score: fitScore, intent_score: intentScore, confidence,\n  score_reasons: [aiOk ? r.reasoning : null, ...reasons].filter(Boolean).join(' | ').slice(0, 1500),\n  industry: aiOk ? String(r.industry || '').slice(0, 120) : '',\n  company_size: aiOk ? String(r.company_size_estimate || 'unknown') : 'unknown',\n  company_summary: aiOk ? String(r.company_summary).slice(0, 600) : '',\n  hooks_json: JSON.stringify({ hooks, automation_opportunities: opps }),\n  research_source: lead.research_source,\n  email_subject: '', email_body: '', draft_issues: '',\n  do_not_contact: false,\n  enriched_at: $now.toISO(),\n  sent_at: null, message_id: '', last_error: aiOk ? '' : 'research model failed',\n};\n\nconst draftInstructions = `You write short, human, first-touch B2B emails for ${cfg.sender_name} at ${cfg.seller_name}. ${cfg.offer}\n\nRULES\n- Max ${cfg.max_words} words in the body. Plain text, no markdown, no emojis, no links.\n- Open with ONE of the VERIFIED_HOOKS (paraphrase it naturally). Never mention facts that are not in LEAD, VERIFIED_HOOKS or OPPORTUNITIES.\n- One or two sentences connecting a specific automation opportunity to their business. No invented results, percentages, client names or case studies.\n- Soft call to action: ask if a 15-minute call next week makes sense.\n- Greet with their first name. Sign off with \"${cfg.sender_name}\" on its own line.\n- End with exactly this line: \"${cfg.opt_out_line}\"\n- Subject: max 7 words, lowercase is fine, no clickbait, no \"quick question\".\n- hook_used: copy the \"fact\" of the hook you used, word for word.`;\n\nconst draftInput = JSON.stringify({\n  LEAD: { first_name: lead.first_name, role: lead.role, company: lead.company, their_message: lead.lead_message || null },\n  COMPANY_SUMMARY: record.company_summary,\n  VERIFIED_HOOKS: hooks,\n  OPPORTUNITIES: opps,\n}, null, 2);\n\nreturn { json: { record, draft, draft_instructions: draftInstructions, draft_input: draftInput, hooks } };\n"
+      }
+    },
+    {
+      "id": "dacf5f00-ce81-45d3-811c-318e84a19c74",
+      "name": "Draft outreach?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cf4b692a-3c85-4ef6-a2df-532d75a71ea5",
+              "leftValue": "={{ $json.draft }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "23fec4e4-e766-4971-a0e9-a3fd79ebc5b2",
+      "name": "Draft outreach email (gpt-5-mini)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "resource": "text",
+        "operation": "response",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "type": "text",
+              "role": "user",
+              "content": "={{ $json.draft_input }}"
+            }
+          ]
+        },
+        "simplify": true,
+        "options": {
+          "instructions": "={{ $json.draft_instructions }}",
+          "maxTokens": 4000,
+          "store": false,
+          "reasoning": {
+            "reasoningOptions": {
+              "effort": "low",
+              "summary": "none"
+            }
+          },
+          "textFormat": {
+            "textOptions": {
+              "type": "json_schema",
+              "name": "outreach_email",
+              "strict": true,
+              "schema": "{\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"subject\", \"body\", \"hook_used\"], \"properties\": {\"subject\": {\"type\": \"string\"}, \"body\": {\"type\": \"string\"}, \"hook_used\": {\"type\": \"string\"}}}"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAI_CREDENTIAL",
+          "name": "OpenAI"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "62c91837-4d9c-4f8c-96f8-b183eb0583a9",
+      "name": "Check draft guardrails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Guardrails on the drafted email. Anything suspicious goes to needs_review\n// instead of draft_ready, with the reasons, so a human always sees why.\nconst prev = $('Validate & score').item.json;\nconst cfg = $('Build research context').item.json.cfg;\nconst record = { ...prev.record };\n\nlet raw = null;\nif (Array.isArray($json.output)) {\n  const msg = $json.output.find(o => o.type === 'message') || $json.output[0];\n  const part = (msg?.content || []).find(c => c.type === 'output_text') || msg?.content?.[0];\n  raw = part?.text ?? null;\n} else {\n  raw = $json.text ?? $json.output ?? null;\n}\nlet d = null;\ntry { d = typeof raw === 'string' ? JSON.parse(raw.replace(/^\\s*```(?:json)?/i, '').replace(/```\\s*$/, '').trim()) : raw; } catch (e) { d = null; }\n\nconst issues = [];\nif (!d || typeof d.subject !== 'string' || typeof d.body !== 'string') {\n  issues.push('draft model failed or returned invalid JSON');\n  d = { subject: '', body: '', hook_used: '' };\n}\nconst subject = d.subject.replace(/\\s+/g, ' ').trim();\nconst body = d.body.replace(/\\r/g, '').replace(/\\n{3,}/g, '\\n\\n').trim();\n\nconst bodyNoOptOut = body.replace(cfg.opt_out_line, '');\nconst words = bodyNoOptOut.split(/\\s+/).filter(Boolean).length;\nif (words > cfg.max_words + 15) issues.push(`too long (${words} words)`);\nif (subject.length === 0 || subject.length > 70) issues.push('subject missing or too long');\nif (/\\[[^\\]]*\\]|\\{\\{|\\}\\}|<[^>]+>|lorem ipsum/i.test(subject + body)) issues.push('placeholder or markup left in text');\nif (!body.toLowerCase().includes(String(record.first_name).toLowerCase())) issues.push('does not greet the lead by first name');\nif (!body.includes(cfg.opt_out_line)) issues.push('opt-out line missing');\nif (/\\d+\\s?%|\\bguarantee|\\bROI of\\b|\\b10x\\b|hope this (email )?finds you/i.test(body)) issues.push('unsupported claim or banned phrase');\nif (/quick question/i.test(subject)) issues.push('banned subject phrase');\nconst n = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst used = n(d.hook_used);\nconst hookOk = used.length > 0 && (prev.hooks || []).some(h => n(h.fact) === used || n(h.fact).includes(used) || used.includes(n(h.fact)));\nif (!hookOk) issues.push('hook_used is not one of the verified hooks');\n\nrecord.email_subject = subject;\nrecord.email_body = body;\nrecord.draft_issues = issues.join(' | ');\nrecord.status = issues.length ? 'needs_review' : 'draft_ready';\nreturn { json: record };\n"
+      }
+    },
+    {
+      "id": "1ba2ba4a-d17a-402d-8a85-98b46d548c03",
+      "name": "Record without draft",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2860,
+        200
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify($json.record) }}",
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "74282be5-cb26-47ab-b2ae-6b6d96781a70",
+      "name": "Save lead (upsert by email)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3080,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_leads_TABLE_ID",
+          "cachedResultName": "le_leads"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "972b8616-705c-4b65-a2c8-9e15bb51aee8",
+      "name": "Sticky Note 7492c7b3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -300
+      ],
+      "parameters": {
+        "content": "## 05 · Lead enrichment & scoring\nForm, webhook or demo leads are normalized, de-duplicated against `le_leads`, researched from their own website (Firecrawl), scored by gpt-5-mini against the ICP in **Settings & ICP**, and get a personalized draft only when hot/warm **and** at least one website quote is verified.\nNothing is sent here: drafts wait in `le_leads` as `draft_ready` until a human sets `approved`.",
+        "color": 4,
+        "width": 520,
+        "height": 260
+      }
+    }
+  ],
+  "connections": {
+    "New lead form": {
+      "main": [
+        [
+          {
+            "node": "Settings & ICP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /lead (CRM or website)": {
+      "main": [
+        [
+          {
+            "node": "Settings & ICP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run demo leads": {
+      "main": [
+        [
+          {
+            "node": "Demo leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demo leads": {
+      "main": [
+        [
+          {
+            "node": "Settings & ICP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings & ICP": {
+      "main": [
+        [
+          {
+            "node": "Normalize & validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & validate": {
+      "main": [
+        [
+          {
+            "node": "Valid lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid lead?": {
+      "main": [
+        [
+          {
+            "node": "Skip already processed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected input (not stored)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip already processed": {
+      "main": [
+        [
+          {
+            "node": "Has website?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has website?": {
+      "main": [
+        [
+          {
+            "node": "Scrape website (Firecrawl)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build research context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape website (Firecrawl)": {
+      "main": [
+        [
+          {
+            "node": "Build research context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build research context": {
+      "main": [
+        [
+          {
+            "node": "Research & score lead (gpt-5-mini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research & score lead (gpt-5-mini)": {
+      "main": [
+        [
+          {
+            "node": "Validate & score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & score": {
+      "main": [
+        [
+          {
+            "node": "Draft outreach?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft outreach?": {
+      "main": [
+        [
+          {
+            "node": "Draft outreach email (gpt-5-mini)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record without draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft outreach email (gpt-5-mini)": {
+      "main": [
+        [
+          {
+            "node": "Check draft guardrails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check draft guardrails": {
+      "main": [
+        [
+          {
+            "node": "Save lead (upsert by email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record without draft": {
+      "main": [
+        [
+          {
+            "node": "Save lead (upsert by email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "leFlowline00000"
+  },
+  "active": false
+}

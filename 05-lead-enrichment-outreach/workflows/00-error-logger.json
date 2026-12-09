@@ -1,0 +1,125 @@
+{
+  "id": "leFlowline00000",
+  "name": "LE 00 · Error Logger",
+  "nodes": [
+    {
+      "id": "0e208025-0949-4147-ba85-413cec5da577",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bdacf109-ccb8-495c-97f0-6fded003effe",
+      "name": "Log error",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "REPLACE_WITH_le_errors_TABLE_ID",
+          "cachedResultName": "le_errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_name": "={{ $json.workflow?.name ?? \"unknown\" }}",
+            "failed_node": "={{ $json.execution?.lastNodeExecuted ?? $json.trigger?.error?.node?.name ?? \"\" }}",
+            "message": "={{ ($json.execution?.error?.message ?? $json.trigger?.error?.message ?? \"unknown error\").slice(0, 1000) }}",
+            "execution_id": "={{ $json.execution?.id ?? \"\" }}",
+            "execution_url": "={{ $json.execution?.url ?? \"\" }}",
+            "mode": "={{ $json.execution?.mode ?? \"trigger\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "failed_node",
+              "displayName": "failed_node",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "execution_url",
+              "displayName": "execution_url",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "mode",
+              "displayName": "mode",
+              "type": "string",
+              "display": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "2942d6c6-be92-4bc2-b69b-f664289ac859",
+      "name": "Sticky Note dc11c15b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -260
+      ],
+      "parameters": {
+        "content": "## Error logger\nSet as the **Error workflow** of LE 01 and LE 02. Every failed production execution lands in the `le_errors` data table with the node, message and a link to the execution.",
+        "color": 3,
+        "width": 460,
+        "height": 220
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Log error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  },
+  "active": false
+}
