@@ -1,0 +1,56 @@
+
+> test:e2e
+> node --test --test-reporter=spec e2e-customer-journey.test.mjs
+
+    scan logged, choice=yes
+▶ Customer journey through n8n: Alice and her friend Bob at "Ember & Thyme"
+  ✔ Day 0 · Alice scans the QR code on table T04 and taps YES (107.125446ms)
+    422 with fields: email, phone, full_name, date_of_birth
+  ✔ Day 0 · an invalid form is rejected field by field (nothing is created) (38.475406ms)
+    customer e6d64859…, reward WLC-995G-JVBC, valid until 2026-12-28
+  ✔ Day 0 · Alice registers: unique ID, unique reward code, valid 24 days, exact confirmation text (46.357502ms)
+    already_registered=true, still 1 customer and 1 reward
+  ✔ Day 0 · submitting again (other phone format) does not create a duplicate or a second reward (31.00513ms)
+    menu: 18 dishes; chat fallback: "Sorry, I couldn't answer that properly. I've asked a member of our team to come to your table."
+  ✔ Day 0 · the menu comes from the database; the AI assistant fails safe when the model is unreachable (1461.895072ms)
+    order 9f48bab4… €47.50 linked to Alice + table T04; staff notified once
+  ✔ Day 0 · Alice orders from her phone; prices are computed server-side; a retry does not duplicate (141.157082ms)
+    new -> accepted -> preparing -> served; bad token = 401
+  ✔ Day 0 · staff board, status updates, invalid jump refused (332.422176ms)
+    redeem today -> 409 not_yet_valid
+  ✔ Day 0 · the welcome reward cannot be used on the same visit ("next visit") (31.387688ms)
+    +57 points, review request queued, referral code ALICE-CW6U
+  ✔ Day 0 · staff close table T04: visit completed, points, delayed review request, referral code (85.776773ms)
+    5 messages marked dry_run: To alice@example.com | Alice, your welcome reward at Ember & Thyme is ready || To staff@example.com | Guest needs help at Table 4 || To staff@example.com | New order #1 - Table 4 || To alice@example.com | Bring a friend and enjoy 15% off together || To alice@example.com | How was your visit to Ember & Thyme?
+  ✔ Day 0 +3h · dispatcher (dry run) handles the due messages; reward code is scrubbed from the outbox (8577.096826ms)
+    review stored once; second submit 409
+  ✔ Day 0 +3h · Alice leaves a review once; the public review link is offered regardless of rating (142.957292ms)
+    RG 06 run summary: {"local_date":"2026-12-29","rewards_extended_with_reminder":1,"rewards_expired":0,"birthday_campaigns_queued":0,"referrals_expired":0,"stale_visits_closed":0,"chat_messages_deleted":0,"skipped":""}
+    extended to 2027-01-05; rerun same day: still 1 extension, 1 reminder
+  ✔ Day 25 · daily job: unredeemed welcome reward extended once by 7 days + one reminder (7104.157515ms)
+    Bob registered, referral pending (code ALICE-CW6U)
+  ✔ Day 26 · Bob scans table T08 with Alice's referral link and registers (69.400898ms)
+    rejected: self_referral_same_device
+  ✔ Day 26 · self-referral from Alice's own phone is rejected (41.817051ms)
+    redeemed (+25 pts); wrong digits refused; second use refused
+  ✔ Day 26 · Alice is at Bob's table: staff redeem her (extended) appetizer with code + last 4 phone digits (145.580884ms)
+    referral rewarded: Alice +50 pts & 15% off, Bob +25 pts & 15% off; Bob's own code BOB-EDJ8
+  ✔ Day 26 · Bob orders, staff close T08: referral cycle completes, both get 15% off once (126.421883ms)
+    Alice: 142 pts (Bronze); Bob: 52 pts (Bronze)
+  ✔ Day 26 · "my rewards" for Alice and Bob (82.352571ms)
+    1 birthday reward + 1 message after two job runs
+  ✔ Birthday · 7 days before Bob's birthday he gets one message + one configurable reward (7091.914544ms)
+    dashboard sections: menu, range, loyalty, revenue, reviews, rewards, birthday, referrals, retention, acquisition, ai_assistant, notifications, automation_errors
+  ✔ Owner dashboard: manager only, full funnel (74.836368ms)
+    Bob unsubscribed; queued marketing cancelled
+  ✔ Unsubscribe link withdraws marketing consent (39.154063ms)
+✔ Customer journey through n8n: Alice and her friend Bob at "Ember & Thyme" (25783.555405ms)
+ℹ tests 20
+ℹ suites 1
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26358.603317
+EXIT 0

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email Preferences · Ember &amp; Thyme</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="brand">Ember &amp; Thyme<small>Email preferences</small></div></header>
+<main class="wrap">
+  <div class="card" id="box">
+    <h1>Unsubscribe from offers?</h1>
+    <p class="muted">You will stop receiving offers, birthday treats and reminders by email. Service messages about your own orders and reward codes may still be sent.</p>
+    <button id="go">Unsubscribe</button>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  RG.$('#go').onclick = async () => {
+    const r = await RG.api('rg/unsubscribe', { token: RG.params.get('token') || '' });
+    RG.$('#box').innerHTML = r.http === 200
+      ? '<h1>You are unsubscribed</h1><p class="muted">Any offers already scheduled for you have been cancelled.</p>'
+      : `<h1>Link not valid</h1><p class="muted">${RG.esc(r.message || 'Please contact the restaurant.')}</p>`;
+  };
+</script>
+</body>
+</html>

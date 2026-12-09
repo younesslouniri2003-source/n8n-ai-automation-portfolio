@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Dashboard · Ember &amp; Thyme</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Owner dashboard<small id="range">Manager token required</small></div>
+</header>
+<main class="wrap wide">
+  <form class="card row" id="f">
+    <div style="flex:2 1 220px"><label for="token">Manager token</label><input id="token" type="password" required placeholder="demo-manager-token-change-me"></div>
+    <div style="flex:1 1 140px"><label for="from">From</label><input id="from" type="date"></div>
+    <div style="flex:1 1 140px"><label for="to">To</label><input id="to" type="date"></div>
+    <button type="submit" style="flex:0 0 auto;align-self:flex-end">Load</button>
+  </form>
+  <div id="err" role="alert"></div>
+  <div id="kpis" class="grid"></div>
+  <div id="sections" class="grid" style="margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))"></div>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(() => {
+  const { api, store, euros, esc, $ } = RG;
+  $('#token').value = store.get('rg_manager_token') || '';
+  const nice = (k) => k.replace(/_pct$/, ' %').replace(/_cents$/, '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  const fmt = (k, v) => {
+    if (v === null || v === undefined) return '–';
+    if (k.endsWith('_cents')) return euros(Number(v));
+    if (k.endsWith('_pct')) return `${v}%`;
+    if (typeof v === 'object') return Array.isArray(v)
+      ? (!v.length ? '–'
+        : typeof v[0] !== 'object' ? v.map((x) => `• ${esc(x)}`).join('<br>')
+        : `<table>${v.map((r) => `<tr>${Object.entries(r).map(([rk, x]) => `<td>${rk.endsWith('_cents') ? euros(Number(x)) : esc(typeof x === 'object' ? JSON.stringify(x) : x)}</td>`).join('')}</tr>`).join('')}</table>`)
+      : (Object.keys(v).length ? Object.entries(v).map(([a, b]) => `${esc(a)}: <b>${esc(typeof b === 'object' ? JSON.stringify(b) : b)}</b>`).join('<br>') : '–');
+    return esc(v);
+  };
+  async function load() {
+    const token = $('#token').value.trim();
+    const r = await api('rg/staff/dashboard', { from: $('#from').value || undefined, to: $('#to').value || undefined }, { headers: { 'x-staff-token': token } });
+    if (r.http !== 200) { $('#err').innerHTML = `<p class="notice">${esc(r.message || 'Could not load the dashboard')}</p>`; return; }
+    store.set('rg_manager_token', token); $('#err').innerHTML = '';
+    $('#range').textContent = `${r.range.from} → ${r.range.to} (${r.range.timezone})`;
+    const k = [
+      ['New members', r.acquisition?.new_registrations], ['QR opt-in conversion', r.acquisition?.registration_conversion_pct != null ? r.acquisition.registration_conversion_pct + '%' : '–'],
+      ['Revenue', euros(Number(r.revenue?.total_cents || 0))], ['Repeat customer rate', r.retention?.repeat_customer_rate_pct != null ? r.retention.repeat_customer_rate_pct + '%' : '–'],
+      ['Welcome rewards redeemed', r.rewards?.welcome_redemption_rate_pct != null ? r.rewards.welcome_redemption_rate_pct + '%' : '–'], ['AI questions', r.ai_assistant?.questions ?? 0],
+    ];
+    $('#kpis').innerHTML = k.map(([l, v]) => `<div class="card kpi"><span class="small muted">${esc(l)}</span><b>${esc(v ?? 0)}</b></div>`).join('');
+    $('#sections').innerHTML = Object.entries(r).filter(([key, v]) => v && typeof v === 'object' && !Array.isArray(v) && key !== 'range')
+      .map(([key, v]) => `<section class="card"><h2>${esc(nice(key))}</h2><table>${Object.entries(v).map(([a, b]) => `<tr><td class="muted">${esc(nice(a))}</td><td>${fmt(a, b)}</td></tr>`).join('')}</table></section>`).join('');
+  }
+  $('#f').onsubmit = (e) => { e.preventDefault(); load(); };
+  if ($('#token').value) load();
+})();
+</script>
+</body>
+</html>

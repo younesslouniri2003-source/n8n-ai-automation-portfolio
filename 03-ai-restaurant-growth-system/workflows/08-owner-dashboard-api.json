@@ -1,0 +1,177 @@
+{
+  "id": "rgEmberThyme0008",
+  "name": "RG 08 \u00b7 Owner Dashboard API",
+  "nodes": [
+    {
+      "id": "506bc127-13cf-48c6-8292-7a7297a893f4",
+      "name": "POST /rg/staff/dashboard",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rg/staff/dashboard",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "25311eb4-5b6a-432b-bd6c-f9c6d74abd2a"
+    },
+    {
+      "id": "fbb794d2-3389-4c34-8188-1634f27d9f1f",
+      "name": "Prepare: dashboard",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fn",
+              "name": "fn",
+              "value": "api_dashboard",
+              "type": "string"
+            },
+            {
+              "id": "payload",
+              "name": "payload",
+              "value": "={{ JSON.stringify({ staff_token: $json.headers?.[\"x-staff-token\"], from: $json.body?.from, to: $json.body?.to }) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "94196329-fefb-41bf-bffa-59853df14d71",
+      "name": "Call DB function",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.{{ $json.fn }}($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ $json.payload }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c7a0cc5c-869a-43e6-8988-4561c248ce8c",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.r }}",
+        "options": {
+          "responseCode": "={{ $json.r.http_status }}"
+        }
+      }
+    },
+    {
+      "id": "c9e74e4c-99a2-40a7-968c-8a5563698ba0",
+      "name": "Respond 500",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"http_status\":500,\"error\":\"server_error\",\"message\":\"Something went wrong. Please ask a member of staff.\"}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    },
+    {
+      "id": "c8150b1f-48f5-4520-91f7-33edc0d977d5",
+      "name": "Sticky Note c8150b1f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -340
+      ],
+      "parameters": {
+        "content": "## 08 \u00b7 Owner dashboard API\nManager token only. Returns the whole growth loop for a date range: QR scans -> registrations -> rewards issued/redeemed (incl. recovered after the 7-day extension) -> repeat visits -> revenue from returning and referred customers -> birthday and referral performance -> top dishes -> AI assistant usage and top topics -> reviews -> outbox and errors.",
+        "color": 7,
+        "width": 560,
+        "height": 300
+      }
+    }
+  ],
+  "connections": {
+    "POST /rg/staff/dashboard": {
+      "main": [
+        [
+          {
+            "node": "Prepare: dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: dashboard": {
+      "main": [
+        [
+          {
+            "node": "Call DB function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call DB function": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "rgEmberThyme0000"
+  },
+  "active": false
+}

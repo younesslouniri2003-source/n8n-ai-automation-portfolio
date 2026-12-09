@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember &amp; Thyme · Table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="brandName">Ember &amp; Thyme</span><small id="tableLabel">Welcome</small></div>
+  <div id="greeting" class="small muted"></div>
+</header>
+
+<!-- 0. No table in the URL -->
+<main id="noTable" class="wrap hidden">
+  <div class="card hero"><div class="big" aria-hidden="true">📱</div>
+    <h1>Scan the QR code on your table</h1>
+    <p class="muted">This page opens from the QR code on your table, so we know where to bring your order.</p>
+  </div>
+</main>
+
+<!-- 1. Opt-in invitation -->
+<main id="optin" class="wrap hidden">
+  <div class="card hero">
+    <div class="big" aria-hidden="true">🎁</div>
+    <h1>Would you like a complimentary appetizer on your next visit?</h1>
+    <p class="muted">Join our rewards in 30 seconds. You can still browse the menu and order either way.</p>
+    <div class="row" style="margin-top:16px">
+      <button id="yesBtn">Yes, sign me up</button>
+      <button id="noBtn" class="secondary">No thanks, just the menu</button>
+    </div>
+  </div>
+</main>
+
+<!-- 2. Registration form -->
+<main id="register" class="wrap hidden">
+  <form id="regForm" class="card" novalidate>
+    <h1>Join our rewards</h1>
+    <p class="muted small">We use these details for your rewards. Your birthday lets us send you a birthday treat.</p>
+    <label for="full_name">Full name</label>
+    <input id="full_name" name="full_name" autocomplete="name" required minlength="2" maxlength="120">
+    <div class="field-error" data-for="full_name"></div>
+    <label for="phone">Mobile phone</label>
+    <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="06 12 34 56 78">
+    <div class="field-error" data-for="phone"></div>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="email" required>
+    <div class="field-error" data-for="email"></div>
+    <label for="date_of_birth">Date of birth</label>
+    <input id="date_of_birth" name="date_of_birth" type="date" required>
+    <div class="field-error" data-for="date_of_birth"></div>
+    <label for="referral_code">Friend's referral code <span class="muted">(optional)</span></label>
+    <input id="referral_code" name="referral_code" autocomplete="off" placeholder="e.g. ALICE-7KQ2">
+    <label class="check" style="margin-top:16px"><input type="checkbox" id="marketing_consent">
+      <span class="small">Send me offers, birthday treats and reminders by email. I can unsubscribe at any time. <span class="muted">(optional)</span></span></label>
+    <p class="small muted" style="margin-top:12px">By joining you accept that we store your details to run the rewards program. You can ask us to delete them at any time.</p>
+    <div class="field-error" id="formError" role="alert"></div>
+    <div class="row" style="margin-top:12px">
+      <button type="submit" id="regSubmit">Get my reward</button>
+      <button type="button" class="secondary" id="regBack">Back</button>
+    </div>
+  </form>
+</main>
+
+<!-- 3. Confirmation -->
+<main id="confirmation" class="wrap hidden">
+  <div class="card hero">
+    <div class="big" aria-hidden="true">🎉</div>
+    <h1 id="confTitle">You're in!</h1>
+    <p id="confMessage"></p>
+    <div id="confReward"></div>
+    <button id="toMenu" style="margin-top:14px">See the menu</button>
+  </div>
+</main>
+
+<!-- 4. The table app -->
+<div id="app" class="hidden">
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="menu">Menu</button>
+    <button role="tab" aria-selected="false" data-tab="chat">Ask our host</button>
+    <button role="tab" aria-selected="false" data-tab="rewards">My rewards</button>
+  </nav>
+
+  <main class="wrap" data-panel="menu">
+    <div id="menuList"><p class="muted">Loading the menu…</p></div>
+  </main>
+
+  <main class="wrap hidden" data-panel="chat">
+    <div class="card">
+      <h2>Ask our host</h2>
+      <p class="muted small">Questions about dishes, ingredients, allergens or recommendations. Answers come from our verified menu. For allergies, always tell your server too.</p>
+      <div class="chips" id="chips">
+        <button>What do you recommend?</button>
+        <button>I'm vegetarian, what can I eat?</button>
+        <button>Which dishes have nuts?</button>
+        <button>What's popular?</button>
+      </div>
+    </div>
+    <div class="chat" id="chatLog" aria-live="polite"></div>
+    <form id="chatForm" class="row" style="margin-top:12px">
+      <input id="chatInput" maxlength="500" placeholder="Type your question…" aria-label="Your question" autocomplete="off">
+      <button type="submit" style="flex:0 0 auto">Send</button>
+    </form>
+  </main>
+
+  <main class="wrap hidden" data-panel="rewards">
+    <div id="rewardsBox"><p class="muted">Loading…</p></div>
+  </main>
+
+  <div class="cartbar hidden" id="cartBar">
+    <div><b id="cartCount">0 items</b> · <span id="cartTotal">€0.00</span></div>
+    <button id="openCart">View order</button>
+  </div>
+</div>
+
+<!-- Cart sheet -->
+<div id="cartSheet" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:flex;align-items:flex-end;justify-content:center">
+  <div class="card" style="width:100%;max-width:760px;margin:0;border-radius:18px 18px 0 0;max-height:85vh;overflow:auto">
+    <div class="row" style="justify-content:space-between"><h2 style="flex:0 1 auto">Your order</h2><button class="ghost" id="closeCart" style="flex:0 0 auto">Close</button></div>
+    <div id="cartLines"></div>
+    <label for="orderNote">Note for the kitchen <span class="muted">(optional)</span></label>
+    <input id="orderNote" maxlength="280" placeholder="e.g. no onions on the kofta">
+    <p class="small muted" style="margin-top:10px">Prices are confirmed by the restaurant when you send the order. Allergies: please tell your server.</p>
+    <div class="row"><b id="sheetTotal" style="flex:0 0 auto"></b><button id="placeOrder">Send order to the kitchen</button></div>
+  </div>
+</div>
+
+<footer>Demo restaurant for a portfolio project · Fictional data</footer>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(() => {
+  const { api, store, uuid, euros, esc, $, $$, params, toast, allergenHtml, cfg } = RG;
+  const table = (params.get('t') || params.get('table') || '').toUpperCase().slice(0, 12);
+  const refFromLink = params.get('ref') || '';
+  const today = new Date().toISOString().slice(0, 10);
+
+  // One session per table per day: links scans, sign-up, orders and chat to this visit.
+  const sessKey = `rg_session_${table}`;
+  let session = null;
+  try { session = JSON.parse(store.get(sessKey) || 'null'); } catch { session = null; }
+  if (!session || session.day !== today) { session = { id: uuid(), day: today, choice: null }; store.set(sessKey, JSON.stringify(session)); }
+  const saveSession = () => store.set(sessKey, JSON.stringify(session));
+
+  let deviceToken = store.get('rg_device_token') || '';
+  let menu = [];
+  const cart = new Map(); // key -> {dish, qty, modifiers}
+  let orderKey = null;    // idempotency key, kept until the order succeeds
+
+  $('#brandName').textContent = cfg.RESTAURANT_NAME;
+  const show = (id) => ['noTable', 'optin', 'register', 'confirmation', 'app'].forEach((x) => $('#' + x).classList.toggle('hidden', x !== id));
+
+  async function start() {
+    if (!table) return show('noTable');
+    const scan = await api('rg/scan', { session_id: session.id, table_code: table, referral_code: refFromLink || undefined });
+    if (scan.http === 404 || scan.http === 400) { $('#tableLabel').textContent = 'Unknown table'; return show('noTable'); }
+    if (scan.table?.label) $('#tableLabel').textContent = scan.table.label;
+    if (deviceToken) {
+      const me = await api('rg/me', { device_token: deviceToken });
+      if (me.http === 200) { $('#greeting').textContent = `Hi ${me.first_name}`; return openApp(); }
+      store.del('rg_device_token'); deviceToken = '';
+    }
+    if (session.choice) return openApp();
+    show('optin');
+  }
+
+  // ---- Opt-in ------------------------------------------------------------
+  $('#yesBtn').onclick = () => {
+    session.choice = 'yes'; saveSession();
+    api('rg/scan', { session_id: session.id, table_code: table, choice: 'yes' });
+    if (refFromLink) $('#referral_code').value = refFromLink;
+    show('register'); $('#full_name').focus();
+  };
+  $('#noBtn').onclick = () => {
+    session.choice = 'no'; saveSession();
+    api('rg/scan', { session_id: session.id, table_code: table, choice: 'no' });
+    openApp();
+  };
+  $('#regBack').onclick = () => show('optin');
+
+  // ---- Registration ------------------------------------------------------
+  function setFieldError(name, msg) {
+    const el = $(`.field-error[data-for="${name}"]`); if (el) el.textContent = msg || '';
+    const input = $('#' + name); if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+  function clientValidate(v) {
+    const e = {};
+    if (v.full_name.trim().length < 2) e.full_name = 'Please enter your full name.';
+    if (v.phone.replace(/\D/g, '').length < 9) e.phone = 'Please enter a valid mobile number.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = 'Please enter a valid email address.';
+    if (!v.date_of_birth || v.date_of_birth >= today) e.date_of_birth = 'Please enter your date of birth.';
+    return e;
+  }
+  $('#regForm').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const v = {
+      full_name: $('#full_name').value, phone: $('#phone').value, email: $('#email').value,
+      date_of_birth: $('#date_of_birth').value, referral_code: $('#referral_code').value.trim() || undefined,
+    };
+    ['full_name', 'phone', 'email', 'date_of_birth'].forEach((f) => setFieldError(f, ''));
+    $('#formError').textContent = '';
+    const errs = clientValidate(v);
+    if (Object.keys(errs).length) { Object.entries(errs).forEach(([k, m]) => setFieldError(k, m)); return; }
+    const btn = $('#regSubmit'); btn.disabled = true; btn.textContent = 'One moment…';
+    const r = await api('rg/register', {
+      ...v, session_id: session.id, table_code: table, marketing_consent: $('#marketing_consent').checked,
+      consent_text_version: cfg.CONSENT_TEXT_VERSION, device_token: deviceToken || undefined,
+    });
+    btn.disabled = false; btn.textContent = 'Get my reward';
+    if (r.http === 422 && r.fields) { Object.entries(r.fields).forEach(([k, m]) => setFieldError(k, m)); return; }
+    if (r.http === 201) {
+      deviceToken = r.device_token; store.set('rg_device_token', deviceToken);
+      $('#greeting').textContent = `Hi ${r.customer.first_name}`;
+      $('#confTitle').textContent = `Welcome, ${r.customer.first_name}!`;
+      $('#confMessage').textContent = r.message;
+      const until = new Date(r.reward.valid_until_local + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+      $('#confReward').innerHTML = `<div class="reward-code" aria-label="Your reward code">${esc(r.reward.code)}</div>
+        <p class="small muted">${esc(r.reward.title)} · valid from your next visit until ${esc(until)}.<br>Show this code and the last 4 digits of your phone to your server. We've also emailed it to you.</p>
+        ${r.referral && r.referral.status === 'pending' ? '<p class="success small">Referral code accepted: you and your friend each get a discount once you have both visited.</p>' : ''}
+        ${r.referral && r.referral.status === 'rejected' ? '<p class="notice small">That referral code could not be used, but your welcome reward is ready.</p>' : ''}`;
+      return show('confirmation');
+    }
+    if (r.http === 200 && r.already_registered) {
+      $('#confTitle').textContent = 'Welcome back!';
+      $('#confMessage').textContent = r.message;
+      $('#confReward').innerHTML = '';
+      return show('confirmation');
+    }
+    $('#formError').textContent = r.message || 'Something went wrong. Please try again or ask a member of staff.';
+  };
+  $('#toMenu').onclick = () => openApp();
+
+  // ---- App shell ---------------------------------------------------------
+  async function openApp() {
+    show('app');
+    if (!menu.length) await loadMenu();
+  }
+  $$('.tabs button').forEach((b) => b.onclick = () => {
+    $$('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $$('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== b.dataset.tab));
+    if (b.dataset.tab === 'rewards') loadRewards();
+  });
+
+  // ---- Menu --------------------------------------------------------------
+  async function loadMenu() {
+    const r = await api('rg/menu', null, { method: 'GET' });
+    if (r.http !== 200) { $('#menuList').innerHTML = '<p class="notice">The menu is not available right now. Please ask a member of staff.</p>'; return; }
+    menu = r.items;
+    const cats = [...new Set(menu.map((d) => d.category))];
+    $('#menuList').innerHTML = cats.map((c) => `<h2 class="cat-title">${esc(c)}</h2><div class="grid">${
+      menu.filter((d) => d.category === c).map(dishCard).join('')}</div>`).join('');
+    $$('[data-add]').forEach((b) => b.onclick = () => {
+      const d = menu.find((x) => x.id === Number(b.dataset.add));
+      const mods = $$(`input[data-mod="${d.id}"]:checked`).map((x) => x.value);
+      addToCart(d, mods);
+      $$(`input[data-mod="${d.id}"]`).forEach((x) => { x.checked = false; });
+    });
+  }
+  function dishCard(d) {
+    const tags = [...(d.signature ? ['<span class="tag sig">Signature</span>'] : []), ...(d.dietary_tags || []).map((t) => `<span class="tag">${esc(t)}</span>`)].join('');
+    const mods = (d.modifiers || []).map((m) => `<label class="check small" style="margin:2px 0;font-weight:400"><input type="checkbox" data-mod="${d.id}" value="${esc(m.name)}">${esc(m.name)}${m.price_delta_cents ? ` (+${euros(m.price_delta_cents)})` : ''}</label>`).join('');
+    return `<article class="card dish ${d.available ? '' : 'unavailable'}" id="dish-${d.id}">
+      <div class="row" style="justify-content:space-between;align-items:flex-start"><h3 style="flex:1 1 60%">${esc(d.name)}</h3><span class="price" style="flex:0 0 auto">${euros(d.price_cents)}</span></div>
+      <div>${tags}${d.serves > 1 ? `<span class="tag">serves ${d.serves}</span>` : ''}</div>
+      <p class="small muted" style="margin:0">${esc(d.description || '')}</p>
+      ${allergenHtml(d)}
+      ${d.available ? mods : ''}
+      ${d.available ? `<button class="small-btn" data-add="${d.id}" aria-label="Add ${esc(d.name)}">Add</button>` : '<p class="small"><b>Not available today</b></p>'}
+    </article>`;
+  }
+
+  // ---- Cart & order -----------------------------------------------------
+  function addToCart(d, mods = []) {
+    if (!d || !d.available) return;
+    const key = `${d.id}|${mods.slice().sort().join(',')}`;
+    const line = cart.get(key) || { dish: d, qty: 0, modifiers: mods };
+    line.qty = Math.min(line.qty + 1, 20); cart.set(key, line);
+    orderKey = null; renderCart(); toast(`${d.name} added`);
+  }
+  const lineTotal = (l) => (l.dish.price_cents + l.modifiers.reduce((s, m) => s + ((l.dish.modifiers || []).find((x) => x.name === m)?.price_delta_cents || 0), 0)) * l.qty;
+  function renderCart() {
+    const lines = [...cart.entries()];
+    const n = lines.reduce((s, [, l]) => s + l.qty, 0);
+    const total = lines.reduce((s, [, l]) => s + lineTotal(l), 0);
+    $('#cartBar').classList.toggle('hidden', n === 0);
+    $('#cartCount').textContent = `${n} item${n === 1 ? '' : 's'}`;
+    $('#cartTotal').textContent = euros(total); $('#sheetTotal').textContent = `Total ${euros(total)}`;
+    $('#cartLines').innerHTML = lines.map(([k, l]) => `<div class="cart-line"><div><b>${esc(l.dish.name)}</b>${l.modifiers.length ? `<div class="small muted">${esc(l.modifiers.join(', '))}</div>` : ''}<div class="small">${euros(lineTotal(l))}</div></div>
+      <div class="qty"><button class="secondary" data-dec="${esc(k)}" aria-label="One less">−</button><span>${l.qty}</span><button class="secondary" data-inc="${esc(k)}" aria-label="One more">+</button></div></div>`).join('') || '<p class="muted">Your order is empty.</p>';
+    $$('[data-dec]').forEach((b) => b.onclick = () => { const l = cart.get(b.dataset.dec); l.qty -= 1; if (l.qty <= 0) cart.delete(b.dataset.dec); orderKey = null; renderCart(); });
+    $$('[data-inc]').forEach((b) => b.onclick = () => { const l = cart.get(b.dataset.inc); l.qty = Math.min(l.qty + 1, 20); orderKey = null; renderCart(); });
+  }
+  $('#openCart').onclick = () => $('#cartSheet').classList.remove('hidden');
+  $('#closeCart').onclick = () => $('#cartSheet').classList.add('hidden');
+  $('#placeOrder').onclick = async () => {
+    if (!cart.size) return;
+    orderKey = orderKey || uuid(); // the same key is re-sent on retry, so a double tap never creates two orders
+    const btn = $('#placeOrder'); btn.disabled = true; btn.textContent = 'Sending…';
+    const r = await api('rg/order', {
+      session_id: session.id, table_code: table, device_token: deviceToken || undefined, idempotency_key: orderKey,
+      note: $('#orderNote').value, items: [...cart.values()].map((l) => ({ menu_item_id: l.dish.id, quantity: l.qty, modifiers: l.modifiers })),
+    });
+    btn.disabled = false; btn.textContent = 'Send order to the kitchen';
+    if (r.http === 201 || (r.http === 200 && r.duplicate)) {
+      cart.clear(); orderKey = null; $('#orderNote').value = ''; renderCart(); $('#cartSheet').classList.add('hidden');
+      toast(`Order #${r.order_number} sent to the kitchen (${euros(r.subtotal_cents)})`);
+      return;
+    }
+    toast(r.message || 'The order could not be sent. Please ask a member of staff.', 'error');
+  };
+
+  // ---- AI host -----------------------------------------------------------
+  function bubble(html, who) {
+    const el = document.createElement('div'); el.className = `bubble ${who}`; el.innerHTML = html;
+    $('#chatLog').append(el); el.scrollIntoView({ behavior: 'smooth', block: 'end' }); return el;
+  }
+  async function ask(text) {
+    text = text.trim(); if (!text) return;
+    bubble(esc(text), 'me');
+    const wait = bubble('<span class="muted">…</span>', 'bot');
+    const r = await api('rg/chat', { session_id: session.id, table_code: table, message: text, device_token: deviceToken || undefined });
+    if (r.http !== 200) { wait.innerHTML = esc(r.message || 'Sorry, I cannot answer right now. Please ask a member of staff.'); return; }
+    const cards = (r.dishes || []).map((d) => `<div class="mini-dish"><div><b>${esc(d.name)}</b> · ${euros(d.price_cents)}${d.available ? '' : ' · <i>not available today</i>'}${allergenHtml(d)}</div>
+      ${d.available ? `<button class="small-btn" data-chat-add="${d.id}" style="flex:0 0 auto">Add</button>` : ''}</div>`).join('');
+    wait.innerHTML = `${esc(r.reply)}${r.staff_alerted ? '<p class="small success" style="margin-top:8px">A member of our team has been notified.</p>' : ''}${cards ? `<div class="mini">${cards}</div>` : ''}`;
+    $$('[data-chat-add]', wait).forEach((b) => b.onclick = () => addToCart(menu.find((x) => x.id === Number(b.dataset.chatAdd))));
+  }
+  $('#chatForm').onsubmit = (e) => { e.preventDefault(); const v = $('#chatInput').value; $('#chatInput').value = ''; ask(v); };
+  $$('#chips button').forEach((b) => b.onclick = () => ask(b.textContent));
+
+  // ---- Rewards -----------------------------------------------------------
+  async function loadRewards() {
+    const box = $('#rewardsBox');
+    if (!deviceToken) {
+      box.innerHTML = `<div class="card hero"><div class="big" aria-hidden="true">🎁</div><h2>Not a member yet</h2>
+        <p class="muted">Join to get a complimentary appetizer on your next visit, birthday treats and points on every visit.</p>
+        <button id="joinNow">Join now</button></div>`;
+      $('#joinNow').onclick = () => { session.choice = 'yes'; saveSession(); show('register'); };
+      return;
+    }
+    const me = await api('rg/me', { device_token: deviceToken });
+    if (me.http !== 200) { box.innerHTML = `<p class="notice">${esc(me.message || 'Could not load your rewards.')}</p>`; return; }
+    const shareText = `Join me at ${cfg.RESTAURANT_NAME}! Use my code ${me.referral_code} when you sign up at your table and we both get ${me.referral_discount_percent}% off.`;
+    box.innerHTML = `<div class="card"><h2>Hi ${esc(me.first_name)}</h2>
+        <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+          <div class="kpi"><b>${me.points}</b><span class="small muted">points</span></div>
+          <div class="kpi"><b>${esc(me.tier || '–')}</b><span class="small muted">tier</span></div>
+          <div class="kpi"><b>${me.completed_visits}</b><span class="small muted">visits</span></div>
+        </div>
+        ${me.next_tier ? `<p class="small muted" style="margin-top:8px">Next tier: ${esc(me.next_tier.name || me.next_tier)}</p>` : ''}</div>
+      <div class="card"><h2>Active rewards</h2>${me.rewards.length ? me.rewards.map((r) => `<div class="cart-line"><div><b>${esc(r.title)}</b>
+        <div class="small muted">Code ending ${esc(r.code_hint)} · valid until ${esc(r.valid_until_local)}${r.extensions_used ? ' (extended)' : ''}</div></div></div>`).join('')
+        : '<p class="muted">No active rewards right now.</p>'}
+        <p class="small muted" style="margin-top:8px">Show your code and the last 4 digits of your phone to your server.</p></div>
+      <div class="card"><h2>Bring a friend</h2>${me.referral_code
+        ? `<p>Your code: <span class="reward-code" style="font-size:1.1rem">${esc(me.referral_code)}</span></p><p class="small muted">When your friend joins with your code and you dine together, you both get ${me.referral_discount_percent}% off.</p><button id="shareRef" class="secondary">Share my code</button>`
+        : '<p class="muted">Your personal referral code appears after your first completed visit.</p>'}</div>`;
+    const sb = $('#shareRef');
+    if (sb) sb.onclick = async () => {
+      try { if (navigator.share) await navigator.share({ text: shareText }); else { await navigator.clipboard.writeText(shareText); toast('Copied'); } } catch { /* cancelled */ }
+    };
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
