@@ -1,0 +1,486 @@
+{
+  "id": "rgEmberThyme0007",
+  "name": "RG 07 \u00b7 Notification Dispatcher",
+  "nodes": [
+    {
+      "id": "351192ba-337c-4408-be7c-98a5dc5d25f9",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e2d9caa1-0f88-4869-8d08-37dcca3a6346",
+      "name": "Dispatcher Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dry",
+              "name": "dry_run",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "from",
+              "name": "from_email",
+              "value": "Ember & Thyme <hello@example.com>",
+              "type": "string"
+            },
+            {
+              "id": "batch",
+              "name": "batch_size",
+              "value": 25,
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "797536ee-1722-4fe8-a234-06a635c100a8",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "65a0b358-8e04-4a55-88d7-8f8baa98acc5",
+      "name": "Claim due notifications",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        520,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.job_claim_notifications($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify({ limit: $json.batch_size }) }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "2af7e69c-e5a2-4356-ac4c-e30c026870ed",
+      "name": "One item per message",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "r.notifications",
+        "options": {}
+      }
+    },
+    {
+      "id": "f54948a1-0979-4f7c-8131-cfb6dd7bf38d",
+      "name": "Render message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Renders one outbox notification: fills {{placeholders}} from vars, builds a plain-text and an escaped HTML body.\nconst n = $json;\nconst vars = n.vars || {};\nconst fill = (t) => String(t || '').replace(/\\{\\{\\s*(\\w+)\\s*\\}\\}/g, (_, k) => (vars[k] === undefined || vars[k] === null ? '' : String(vars[k])));\nconst esc = (s) => s.replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\nif (!n.recipient) throw new Error(`Notification ${n.notification_id} has no recipient`);\n\nconst subject = fill(n.subject_template).replace(/[\\r\\n]+/g, ' ').slice(0, 200);\nconst text = fill(n.body_template);\nconst html = '<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222\">'\n  + esc(text).replace(/\\n/g, '<br>').replace(/(https?:\\/\\/[^\\s<]+)/g, '<a href=\"$1\">$1</a>')\n  + '</div>';\n\nreturn {\n  json: {\n    notification_id: n.notification_id,\n    type: n.type,\n    channel: n.channel,\n    purpose: n.purpose,\n    to: n.recipient,\n    subject,\n    text,\n    html,\n  },\n};\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d962912a-4e37-4cef-88a8-7001dd2e3ab1",
+      "name": "Dry run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Dispatcher Settings\").first().json.dry_run }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a2003696-7318-46aa-831d-0ab51b510f7b",
+      "name": "Status: dry_run",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id",
+              "name": "notification_id",
+              "value": "={{ $json.notification_id }}",
+              "type": "string"
+            },
+            {
+              "id": "st",
+              "name": "status",
+              "value": "dry_run",
+              "type": "string"
+            },
+            {
+              "id": "pv",
+              "name": "preview",
+              "value": "={{ \"To \" + $json.to + \" | \" + $json.subject }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "418aebab-47d8-444f-a40f-f849a4fd27c0",
+      "name": "Mark notification",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2060,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select rg.job_mark_notification($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Restaurant DB (rg_n8n)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "ab20a8db-450e-42ae-9296-1455e46ab6e9",
+      "name": "Send email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1560,
+        100
+      ],
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ $(\"Dispatcher Settings\").first().json.from_email }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "REPLACE_WITH_SMTP_CREDENTIAL",
+          "name": "SMTP (Brevo, SES, Postmark...)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "33a8e330-1f44-4d0a-b0ae-8df25897a928",
+      "name": "Status: sent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1800,
+        60
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id",
+              "name": "notification_id",
+              "value": "={{ $(\"Render message\").item.json.notification_id }}",
+              "type": "string"
+            },
+            {
+              "id": "st",
+              "name": "status",
+              "value": "sent",
+              "type": "string"
+            },
+            {
+              "id": "pm",
+              "name": "provider_message_id",
+              "value": "={{ $json.messageId ?? \"\" }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c38d6db0-8f5b-46b5-828a-bac76883d6ae",
+      "name": "Status: failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1800,
+        260
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id",
+              "name": "notification_id",
+              "value": "={{ $json.notification_id ?? $(\"Render message\").item.json.notification_id }}",
+              "type": "string"
+            },
+            {
+              "id": "st",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "er",
+              "name": "error",
+              "value": "={{ String($json.error?.message ?? $json.error ?? \"unknown error\").slice(0, 500) }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "73c04f60-8b6e-4b17-81ff-4b06e05e53d5",
+      "name": "Sticky Note 73c04f60",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -420
+      ],
+      "parameters": {
+        "content": "## 07 \u00b7 Notification dispatcher (outbox pattern)\nEvery customer and staff message is first written to `rg.notifications` with a **unique dedupe key** (e.g. `review_request:<visit>`, `birthday:<customer>:<date>`), so a message can only exist once.\nThis workflow claims due rows with `FOR UPDATE SKIP LOCKED` (safe if two runs overlap), **re-checks marketing consent at send time**, renders the template, sends by SMTP (any provider) and marks the row. Failures retry with backoff (5, 20, 45, 80 min), then stop. Reward codes are scrubbed from the outbox once sent.\n**dry_run = true** (default): nothing is sent, rows are marked `dry_run` with a preview.",
+        "color": 7,
+        "width": 760,
+        "height": 360
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Dispatcher Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatcher Settings": {
+      "main": [
+        [
+          {
+            "node": "Claim due notifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Dispatcher Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim due notifications": {
+      "main": [
+        [
+          {
+            "node": "One item per message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per message": {
+      "main": [
+        [
+          {
+            "node": "Render message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render message": {
+      "main": [
+        [
+          {
+            "node": "Dry run?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status: failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry run?": {
+      "main": [
+        [
+          {
+            "node": "Status: dry_run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send email (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status: dry_run": {
+      "main": [
+        [
+          {
+            "node": "Mark notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email (SMTP)": {
+      "main": [
+        [
+          {
+            "node": "Status: sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status: failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status: sent": {
+      "main": [
+        [
+          {
+            "node": "Mark notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status: failed": {
+      "main": [
+        [
+          {
+            "node": "Mark notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "rgEmberThyme0000"
+  },
+  "active": false
+}
