@@ -7,7 +7,7 @@ Production-style AI automations built with **n8n**, LLMs and real business logic
 | 01 | [RAG Customer Support Chatbot](01-rag-support-chatbot/) | Answers customer questions only from company docs, cites sources, remembers the conversation and escalates to a human with a ready-made ticket. | ✅ Built and tested |
 | 02 | [AI Carousel Autoposter](02-ai-carousel-autoposter/) | Plans a daily 3-slide carousel, renders it with Gemini Nano Banana, quality-checks every slide with GPT vision, waits for one-tap approval and publishes to Instagram and TikTok. | ✅ Built, tested in dry run |
 | 03 | [AI Restaurant Growth System](03-ai-restaurant-growth-system/) | QR opt-in rewards, an AI menu host grounded in a verified allergen database, table ordering, birthday/reminder/review automations and a referral loop, on 9 n8n workflows plus a PostgreSQL rules engine. | ✅ Built, tested end to end (dry run) |
-| 04 | AI Inbox Triage Agent | Classifies incoming email, drafts replies, logs to a sheet and alerts on urgent messages. | 🔜 Next |
+| 04 | [AI Inbox Triage Agent](04-ai-inbox-triage-agent/) | Classifies every new Gmail message with gpt-5-mini plus hard business rules, drafts replies (never sends), alerts Slack on urgent mail and logs every decision to Google Sheets. | ✅ Built, tested in dry run |
 | 05 | Lead Enrichment & Outreach | Researches new leads, scores them with an LLM and drafts personalized outreach. | 🔜 Planned |
 | 06 | CV Screening Pipeline | Parses resumes, scores them against a job description and books interviews. | 🔜 Planned |
 | 07 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
