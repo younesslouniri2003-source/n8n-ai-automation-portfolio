@@ -1,0 +1,671 @@
+{
+  "id": "ceContentEng0002",
+  "name": "CE 02 · Review & Approve",
+  "nodes": [
+    {
+      "id": "129c160a-e468-4967-a551-6b6365f11cf7",
+      "name": "GET Review Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "content-review",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "bb943e28-16b7-4575-bdd2-b22e8647d39e"
+    },
+    {
+      "id": "f010cb3a-700d-4d3e-bf78-5b61ffcc4bb6",
+      "name": "Server Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        120
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "key",
+              "value": "CHANGE_ME_REVIEW_KEY",
+              "type": "string"
+            },
+            {
+              "id": "k2",
+              "name": "query",
+              "value": "={{ $json.query ?? {} }}",
+              "type": "object"
+            },
+            {
+              "id": "k3",
+              "name": "route",
+              "value": "={{ $json.query?.action ? \"decision\" : \"review\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6d72bc81-0be3-4a12-96a1-bc1f5cb830a6",
+      "name": "GET Decision Link",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "content-decision",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        }
+      },
+      "webhookId": "35f13939-94ea-4e80-bf2c-733d7a7858b6"
+    },
+    {
+      "id": "6e7fe4c6-adb1-408a-810c-1a54f255488c",
+      "name": "Valid Key?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.query.key ?? \"\") }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "={{ $json.key }}"
+            },
+            {
+              "leftValue": "={{ $json.key }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "CHANGE_ME_REVIEW_KEY"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "36c356f8-228b-450e-a254-3fc1368d8848",
+      "name": "Route Request",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        740,
+        40
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "review",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "review"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "decision",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "decision"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5cf1cdb3-8835-4475-bbbf-832b99b4bb13",
+      "name": "Get Review Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        -60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ce_posts"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "pending_approval"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "needs_human_edit"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 20,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3cf6d788-5f87-43d8-8f1a-c5d53be5de62",
+      "name": "Build Review Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        -60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Builds the mobile-friendly review page: one card per queued post with the image,\n// the three formats, sources, the Editor's score/history and Approve / Reject links.\nconst cfg = $('Server Settings').first().json;\nconst rows = $input.all().map((i) => i.json).filter((r) => r.post_key);\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\nconst parse = (s, d) => { try { return JSON.parse(s); } catch (e) { return d; } };\nconst safeMime = (m) => (/^image\\/(png|jpeg|webp|svg\\+xml)$/.test(m) ? m : 'image/png');\nconst link = (r, action) => `content-decision?key=${encodeURIComponent(cfg.key)}&post=${encodeURIComponent(r.post_key)}&token=${encodeURIComponent(r.review_token)}&action=${action}`;\n\nconst cards = rows.map((r) => {\n  const thread = parse(r.x_thread_json, []);\n  const sources = parse(r.sources_json, []);\n  const history = parse(r.editor_history_json, []);\n  const flag = r.status === 'needs_human_edit'\n    ? `<p class=\"flag\">Editor did not approve after ${esc(r.editor_attempts)} rounds. Open issues:<br>${esc(r.editor_feedback).replace(/\\n/g, '<br>')}</p>`\n    : `<p class=\"ok\">Editor approved: ${esc(r.editor_feedback)}</p>`;\n  return `<article>\n  <header><span class=\"badge ${esc(r.status)}\">${esc(r.status.replace(/_/g, ' '))}</span><span class=\"score\">Editor ${esc(r.editor_score)}/10 · ${esc(r.editor_attempts)} round(s)</span></header>\n  <h2>${esc(r.topic)}</h2>\n  <p class=\"muted\">${esc(r.why_now)}</p>\n  ${r.image_b64 ? `<img src=\"data:${safeMime(r.image_mime)};base64,${r.image_b64}\" alt=\"${esc(r.alt_text)}\">` : ''}\n  ${flag}\n  <h3>LinkedIn</h3><div class=\"post\">${esc(r.linkedin_post)}</div><p class=\"tags\">${esc(r.hashtags)}</p>\n  <h3>X thread</h3><ol>${thread.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>\n  <h3>Newsletter</h3><div class=\"post\">${esc(r.newsletter_blurb)}</div>\n  <h3>Sources</h3><ul>${sources.map((s) => `<li><a href=\"${esc(s.url)}\" target=\"_blank\" rel=\"noopener\">${esc(s.title)}</a> <span class=\"muted\">(${esc(s.source)})</span></li>`).join('')}</ul>\n  <details><summary>Editor history</summary><ul>${history.map((h) => `<li>Round ${esc(h.attempt)}: ${esc(h.score)}/10, ${esc(h.verdict)}${h.issues && h.issues.length ? ' · ' + esc(h.issues.join(' | ')) : ''}</li>`).join('')}</ul></details>\n  <div class=\"actions\"><a class=\"btn approve\" href=\"${link(r, 'approve')}\">Approve</a><a class=\"btn reject\" href=\"${link(r, 'reject')}\">Reject</a></div>\n</article>`;\n}).join('\\n');\n\nconst html = `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">\n<title>Content review queue</title>\n<style>\nbody{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:16px}\nmain{max-width:760px;margin:0 auto}h1{font-size:22px}article{background:#fff;border-radius:14px;padding:18px;margin:0 0 18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}\nheader{display:flex;justify-content:space-between;align-items:center;font-size:13px}.badge{padding:3px 8px;border-radius:999px;background:#e0e7ff;color:#3730a3}\n.badge.needs_human_edit{background:#fef3c7;color:#92400e}.score{color:#475569}h2{font-size:19px;margin:10px 0 4px}h3{font-size:14px;margin:16px 0 6px;color:#334155;text-transform:uppercase;letter-spacing:.04em}\nimg{width:100%;border-radius:10px;margin:10px 0}.post{white-space:pre-wrap;line-height:1.5}.muted{color:#64748b;font-size:14px}.tags{color:#4f46e5;font-size:14px}\n.flag{background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 10px;font-size:14px}.ok{background:#f0fdf4;border-left:4px solid #22c55e;padding:8px 10px;font-size:14px}\nol,ul{padding-left:20px;line-height:1.5}.actions{display:flex;gap:10px;margin-top:16px}.btn{flex:1;text-align:center;padding:12px;border-radius:10px;color:#fff;text-decoration:none;font-weight:600}\n.approve{background:#16a34a}.reject{background:#dc2626}\n</style></head><body><main><h1>Content review queue (${rows.length})</h1>\n${cards || '<p>Nothing waiting for review. Run CE 01 to create a post.</p>'}\n</main></body></html>`;\nreturn [{ json: { html } }];\n"
+      }
+    },
+    {
+      "id": "e3aec318-d1ad-4eb0-9c3d-d94887ce880c",
+      "name": "Respond Review Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1460,
+        -60
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "0bcfff3d-3e40-43ae-b677-67b7e1c0abf0",
+      "name": "Find Post",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        140
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ce_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ String($json.query.post ?? \"\") }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "55c9c22d-afee-49da-b1c7-66a528ffd725",
+      "name": "Check Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Validates an Approve / Reject link: known post, matching token, still waiting for a decision.\n// Re-using a link returns 409 so a decision can never be flipped by an old link.\nconst q = $('Server Settings').first().json.query || {};\nconst row = $input.first().json;\nconst action = String(q.action || '').toLowerCase();\nconst fail = (code, msg) => [{ json: { ok: false, http_status: code, message: msg } }];\nif (!['approve', 'reject'].includes(action)) return fail(400, 'Unknown action.');\nif (!row || !row.post_key) return fail(404, 'Post not found.');\nif (!q.token || q.token !== row.review_token) return fail(403, 'Invalid review link.');\nif (!['pending_approval', 'needs_human_edit'].includes(row.status)) return fail(409, `This post was already reviewed (status: ${row.status}).`);\nconst newStatus = action === 'approve' ? 'approved' : 'rejected';\nreturn [{ json: { ok: true, http_status: 200, post_key: row.post_key, topic: row.topic, new_status: newStatus, message: `\"${row.topic}\" is now ${newStatus}.` } }];\n"
+      }
+    },
+    {
+      "id": "9a8b4f3c-a211-4cbf-8119-7430a677f4b8",
+      "name": "Decision Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1460,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "7d83f281-78bf-4f24-81c8-71f6f1457d86",
+      "name": "Save Decision",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1700,
+        60
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ce_posts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "post_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.post_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.new_status }}",
+            "decided_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "type": "dateTime",
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e4771f9b-7730-4140-8f91-703ab56d3e23",
+      "name": "Respond Decision Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1940,
+        60
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Saved</title><body style=\"font-family:system-ui;padding:24px\"><h2>Saved</h2><p>{{ $(\"Check Decision\").item.json.message.replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\") }}</p><p><a href=\"content-review?key={{ encodeURIComponent($(\"Server Settings\").item.json.key) }}\">Back to the queue</a></p></body>",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "89ddec89-9744-447c-895f-55a6e9139b2c",
+      "name": "Respond Decision Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1700,
+        240
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<!doctype html><meta charset=\"utf-8\"><title>Not saved</title><body style=\"font-family:system-ui;padding:24px\"><h2>Not saved</h2><p>{{ $json.message.replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\") }}</p></body>",
+        "options": {
+          "responseCode": "={{ $json.http_status }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "50a90df1-3d7b-479c-ace5-ffce5c3e9619",
+      "name": "Respond 403",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        740,
+        320
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!doctype html><meta charset=\"utf-8\"><title>Forbidden</title><p>Invalid or missing review key.</p>",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ce7732d0-986d-41c9-904e-6e06945a24fc",
+      "name": "Sticky Note ce7732d0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ],
+      "parameters": {
+        "content": "## CE 02 · Human review (approve / reject)\n- `GET /webhook/content-review?key=…` shows every post in `pending_approval` or `needs_human_edit` with its image, LinkedIn post, X thread, newsletter blurb, sources and Editor history.\n- Each card has Approve / Reject links carrying a per-post random token. A used link returns **409**, a wrong token **403**, a wrong key **403**.\n- Set a long random `key` in **Server Settings** before publishing (the placeholder is always rejected).\n- Approved posts stay in `ce_posts` with status `approved`: nothing is posted anywhere.",
+        "color": 5,
+        "width": 620,
+        "height": 260
+      }
+    }
+  ],
+  "connections": {
+    "GET Review Page": {
+      "main": [
+        [
+          {
+            "node": "Server Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Server Settings": {
+      "main": [
+        [
+          {
+            "node": "Valid Key?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Decision Link": {
+      "main": [
+        [
+          {
+            "node": "Server Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Key?": {
+      "main": [
+        [
+          {
+            "node": "Route Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 403",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Request": {
+      "main": [
+        [
+          {
+            "node": "Get Review Queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Review Queue": {
+      "main": [
+        [
+          {
+            "node": "Build Review Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Review Page": {
+      "main": [
+        [
+          {
+            "node": "Respond Review Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Post": {
+      "main": [
+        [
+          {
+            "node": "Check Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Decision": {
+      "main": [
+        [
+          {
+            "node": "Decision Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Valid?": {
+      "main": [
+        [
+          {
+            "node": "Save Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Decision Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Decision": {
+      "main": [
+        [
+          {
+            "node": "Respond Decision Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "errorWorkflow": "ceContentEng0000"
+  },
+  "active": false,
+  "nodeGroups": [
+    {
+      "id": "700eb316-abc9-4b15-b779-12d759b7d5e6",
+      "name": "Review page",
+      "nodeIds": [
+        "5cf1cdb3-8835-4475-bbbf-832b99b4bb13",
+        "3cf6d788-5f87-43d8-8f1a-c5d53be5de62",
+        "e3aec318-d1ad-4eb0-9c3d-d94887ce880c"
+      ],
+      "description": "Loads pending and needs_human_edit posts and renders an HTML review page with Approve / Reject links"
+    },
+    {
+      "id": "00c26d62-deb6-4db4-983d-69eed878bd76",
+      "name": "Save decision",
+      "nodeIds": [
+        "0bcfff3d-3e40-43ae-b677-67b7e1c0abf0",
+        "55c9c22d-afee-49da-b1c7-66a528ffd725",
+        "9a8b4f3c-a211-4cbf-8119-7430a677f4b8",
+        "7d83f281-78bf-4f24-81c8-71f6f1457d86",
+        "e4771f9b-7730-4140-8f91-703ab56d3e23",
+        "89ddec89-9744-447c-895f-55a6e9139b2c"
+      ],
+      "description": "Checks the per-post token and status (409 if already reviewed), then saves approved / rejected"
+    }
+  ]
+}

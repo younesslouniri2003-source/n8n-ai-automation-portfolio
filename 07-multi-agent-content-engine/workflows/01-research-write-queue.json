@@ -1,0 +1,1729 @@
+{
+  "id": "ceContentEng0001",
+  "name": "CE 01 · Research, Write & Queue",
+  "nodes": [
+    {
+      "id": "361c535c-1506-417f-9981-2b14e2de6728",
+      "name": "Weekdays 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "59ce7312-6ddc-4051-92ad-a46abea52369",
+      "name": "Engine Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "brand_name",
+              "value": "Youness · AI Automation",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "niche",
+              "value": "AI agents and workflow automation (n8n, LLMs) for small businesses and builders",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "audience",
+              "value": "Founders, ops people and junior engineers who want practical, hype-free AI automation advice",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "voice",
+              "value": "Direct, practical, slightly opinionated, first person, short sentences, no hype, no emojis except at most one",
+              "type": "string"
+            },
+            {
+              "id": "s5",
+              "name": "language",
+              "value": "English",
+              "type": "string"
+            },
+            {
+              "id": "s6",
+              "name": "news_query",
+              "value": "AI agents OR \"workflow automation\" OR n8n OR LLM",
+              "type": "string"
+            },
+            {
+              "id": "s7",
+              "name": "devto_tag",
+              "value": "ai",
+              "type": "string"
+            },
+            {
+              "id": "s8",
+              "name": "banned_phrases",
+              "value": "game-changer, game changer, revolutionize, unlock the power, in today's fast-paced, delve, buckle up, mind-blowing",
+              "type": "string"
+            },
+            {
+              "id": "s9",
+              "name": "min_editor_score",
+              "value": 8,
+              "type": "number"
+            },
+            {
+              "id": "s10",
+              "name": "max_revisions",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "s11",
+              "name": "image_provider",
+              "value": "demo",
+              "type": "string"
+            },
+            {
+              "id": "s12",
+              "name": "visual_style",
+              "value": "Clean editorial flat illustration, soft gradients, deep navy and indigo palette with one warm accent colour, plenty of negative space, modern tech feel",
+              "type": "string"
+            },
+            {
+              "id": "s13",
+              "name": "review_page_url",
+              "value": "https://YOUR_INSTANCE.app.n8n.cloud/webhook/content-review?key=CHANGE_ME_REVIEW_KEY",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ff91814c-f342-422c-9d5e-53dffef3ffe7",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d15ecf69-cdf6-4d8f-b401-4a5a03e579b3",
+      "name": "Get Recent Posts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ce_posts"
+        },
+        "returnAll": false,
+        "limit": 30,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "411d61c6-41f9-46e7-8f29-5f0b93897cca",
+      "name": "Fetch HN Front Page",
+      "type": "n8n-nodes-base.hackerNews",
+      "typeVersion": 1,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "resource": "all",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 30,
+        "additionalFields": {
+          "tags": [
+            "front_page"
+          ]
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "af917850-c3ca-43fd-a304-a88d552d4f18",
+      "name": "Fetch Google News",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q={{ encodeURIComponent($(\"Engine Settings\").first().json.news_query + \" when:7d\") }}&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f158f822-452d-435d-90c6-c5f7d15b30d5",
+      "name": "Fetch DEV Community",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://dev.to/api/articles",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tag",
+              "value": "={{ $(\"Engine Settings\").first().json.devto_tag }}"
+            },
+            {
+              "name": "top",
+              "value": "7"
+            },
+            {
+              "name": "per_page",
+              "value": "15"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "402056df-d79d-4c4c-954b-4888ad8dfe8c",
+      "name": "Build Signal List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Merges the three trend feeds into one numbered list (S1, S2, ...) for the Trend Scout agent.\n// A feed that failed (onError = continue) is simply skipped; the run only fails if almost nothing came back.\nconst cfg = $('Engine Settings').first().json;\nconst read = (name) => { try { return $(name).all().map((i) => i.json); } catch (e) { return []; } };\nconst clean = (s) => String(s ?? '').replace(/\\s+/g, ' ').trim();\nconst normUrl = (u) => clean(u).replace(/^http:\\/\\//, 'https://').replace(/[?&]utm_[^&]+/g, '').replace(/\\/$/, '');\n\nconst hn = read('Fetch HN Front Page')\n  .filter((x) => x.title && x.objectID && !x.error)\n  .slice(0, 30)\n  .map((x) => ({\n    source: 'Hacker News',\n    title: clean(x.title),\n    url: normUrl(x.url || `https://news.ycombinator.com/item?id=${x.objectID}`),\n    discussion_url: `https://news.ycombinator.com/item?id=${x.objectID}`,\n    engagement: `${x.points ?? 0} points, ${x.num_comments ?? 0} comments`,\n    published: x.created_at || ''\n  }));\n\nconst news = read('Fetch Google News')\n  .filter((x) => x.title && x.link && !x.error)\n  .slice(0, 15)\n  .map((x) => ({ source: 'Google News', title: clean(x.title), url: normUrl(x.link), discussion_url: '', engagement: '', published: x.isoDate || x.pubDate || '' }));\n\nconst dev = read('Fetch DEV Community')\n  .filter((x) => x.title && x.url && !x.error)\n  .slice(0, 15)\n  .map((x) => ({\n    source: 'DEV Community',\n    title: clean(x.title),\n    url: normUrl(x.url),\n    discussion_url: '',\n    engagement: `${x.public_reactions_count ?? 0} reactions, ${x.comments_count ?? 0} comments`,\n    published: x.published_at || ''\n  }));\n\nconst seen = new Set();\nconst signals = [];\nfor (const s of [...hn, ...news, ...dev]) {\n  if (seen.has(s.url)) continue;\n  seen.add(s.url);\n  signals.push({ id: `S${signals.length + 1}`, ...s });\n}\nif (signals.length < 5) {\n  throw new Error(`Only ${signals.length} trend signals were collected (HN ${hn.length}, News ${news.length}, DEV ${dev.length}). Check the feeds.`);\n}\n\nconst recentTopics = read('Get Recent Posts').map((r) => clean(r.topic)).filter(Boolean).slice(0, 30);\nconst signalsText = signals\n  .map((s) => `[${s.id}] (${s.source}${s.engagement ? ', ' + s.engagement : ''}) ${s.title}`)\n  .join('\\n');\n\nreturn [{ json: {\n  signals,\n  signals_text: signalsText,\n  recent_topics: recentTopics,\n  counts: { hacker_news: hn.length, google_news: news.length, dev_community: dev.length, total: signals.length },\n  niche: cfg.niche\n} }];\n"
+      }
+    },
+    {
+      "id": "fc276284-f868-4d82-a78a-ea3fdcfaee44",
+      "name": "Trend Scout Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1680,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Pick today's topic for our content.\n\nNICHE: {{ $(\"Engine Settings\").first().json.niche }}\nAUDIENCE: {{ $(\"Engine Settings\").first().json.audience }}\n\nTREND SIGNALS (collected in the last few days):\n{{ $json.signals_text }}\n\nTOPICS WE ALREADY COVERED (do not repeat or closely paraphrase):\n{{ $json.recent_topics.length ? $json.recent_topics.join(\" | \") : \"none yet\" }}\n\nRules:\n- Choose ONE topic that clearly fits the niche and that this audience can act on. Skip signals that are off-niche, pure politics, funding gossip or celebrity news.\n- Prefer topics backed by several signals or by high engagement.\n- signal_ids: 1 to 4 ids from the list above (like \"S3\") that support the topic. Only ids that exist in the list.\n- angle: a practical, specific angle (a lesson, a how-to, a myth to bust), not a news recap.\n- research_queries: 2-3 short keyword searches the researcher should run.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are the Trend Scout in a small content team. You pick the single best topic for today from real trend signals. You never invent trends: every pick must be backed by signal ids from the list."
+            }
+          ]
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "e4d3743b-1bdc-45b5-89e0-efc70e117bbe",
+      "name": "gpt-5-mini (Scout)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1600,
+        340
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "options": {
+          "reasoningEffort": "low",
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAIAPI_CREDENTIAL",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "id": "63f677d1-935e-4ee1-9ca1-860a816e9845",
+      "name": "Scout Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1760,
+        340
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\": \"object\", \"required\": [\"topic\", \"angle\", \"why_now\", \"signal_ids\", \"research_queries\", \"relevance_score\"], \"properties\": {\"topic\": {\"type\": \"string\", \"description\": \"Short topic title, max 12 words\"}, \"angle\": {\"type\": \"string\", \"description\": \"The specific, useful angle for our audience\"}, \"why_now\": {\"type\": \"string\", \"description\": \"Why this is timely, referring to the signals\"}, \"signal_ids\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"description\": \"1-4 ids like S3 from the list that back this topic\"}, \"research_queries\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"description\": \"2-3 short search queries for the researcher\"}, \"relevance_score\": {\"type\": \"number\", \"description\": \"1-10 fit with the niche\"}}}"
+      }
+    },
+    {
+      "id": "b25fd600-6683-49dd-9dfa-5664fc0476b7",
+      "name": "Validate Pick",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Guardrail on the Trend Scout: the chosen topic must cite real signal ids from the list\n// (no invented trends) and must not repeat a recent topic.\nconst sig = $('Build Signal List').first().json;\nconst out = (j) => { let o = j.output ?? j.text; if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '')); } catch (e) { o = null; } } return o || {}; };\nconst pick = out($json);\nif (!pick || typeof pick.topic !== 'string' || !pick.topic.trim()) {\n  throw new Error('Trend Scout returned no topic: ' + JSON.stringify($json).slice(0, 300));\n}\nconst byId = Object.fromEntries(sig.signals.map((s) => [s.id, s]));\nconst ids = [...new Set((Array.isArray(pick.signal_ids) ? pick.signal_ids : []).map((s) => String(s).trim().toUpperCase().replace(/^\\[|\\]$/g, '')))].filter((id) => byId[id]);\nif (!ids.length) {\n  throw new Error('Trend Scout did not cite any valid signal id: ' + JSON.stringify(pick.signal_ids));\n}\n\nconst words = (t) => String(t).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\\s+/).filter((w) => w.length > 3);\nconst a = new Set(words(pick.topic));\nconst repeat = sig.recent_topics.find((rt) => {\n  const b = new Set(words(rt));\n  const inter = [...a].filter((w) => b.has(w)).length;\n  const union = new Set([...a, ...b]).size;\n  return union > 0 && inter / union >= 0.6;\n});\nif (repeat) {\n  throw new Error(`Trend Scout picked a topic too close to a recent post (\"${repeat}\"). Re-run to pick another.`);\n}\n\nconst rand = (len) => Array.from({ length: len }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');\nreturn [{ json: {\n  post_key: `${$now.toFormat('yyyyLLdd-HHmm')}-${rand(4)}`,\n  topic: pick.topic.trim(),\n  angle: String(pick.angle || '').trim(),\n  why_now: String(pick.why_now || '').trim(),\n  relevance_score: Number(pick.relevance_score) || null,\n  research_queries: (Array.isArray(pick.research_queries) ? pick.research_queries : []).map(String).slice(0, 3),\n  sources: ids.map((id) => byId[id])\n} }];\n"
+      }
+    },
+    {
+      "id": "59b83bc5-58eb-43a8-9dd4-ef65c7935119",
+      "name": "Researcher Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2160,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=TOPIC: {{ $json.topic }}\nANGLE: {{ $json.angle }}\nWHY NOW: {{ $json.why_now }}\nAUDIENCE: {{ $(\"Engine Settings\").first().json.audience }}\n\nSTARTING SOURCES:\n{{ $json.sources.map(s => \"- \" + s.title + \" (\" + s.source + \") \" + s.url + (s.discussion_url ? \" | discussion: \" + s.discussion_url : \"\")).join(\"\\n\") }}\n\nSUGGESTED SEARCHES: {{ $json.research_queries.join(\"; \") }}\n\nResearch the topic with your tools and return the brief.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Researcher in a small content team. You turn a chosen topic into a short, verified research brief.\n\nTools:\n- \"Search Hacker News\": keyword search of Hacker News stories (titles, URLs, points, objectID).\n- \"Wikipedia\": background facts and definitions.\n\nRules:\n- Make at most 4 tool calls in total, then answer.\n- Every key point must have a source_url that appeared in the STARTING SOURCES or in a tool result. For Hacker News results use the story url, or https://news.ycombinator.com/item?id=<objectID>. For Wikipedia use https://en.wikipedia.org/wiki/<Page_Title> of a page the tool returned.\n- Never invent statistics, quotes, dates or names. If a number is not in a source, leave it out.\n- 4 to 7 key points, each one sentence, concrete and useful for the audience.\n- caveats: what is uncertain, disputed or hype.\n- audience_takeaway: one sentence the reader can act on.",
+          "maxIterations": 8,
+          "returnIntermediateSteps": true,
+          "enableStreaming": false
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "96934503-06d6-4ed9-aa78-ca63131e3c34",
+      "name": "gpt-5-mini (Researcher)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2080,
+        360
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "options": {
+          "reasoningEffort": "low",
+          "timeout": 180000
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAIAPI_CREDENTIAL",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "id": "c11e3848-cf03-4b44-a501-8b2132aba0f2",
+      "name": "Search Hacker News",
+      "type": "n8n-nodes-base.hackerNewsTool",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        360
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Keyword search of Hacker News stories. Returns titles, URLs, points, comment counts and objectID (discussion page https://news.ycombinator.com/item?id=<objectID>). Use 1-4 keywords.",
+        "resource": "all",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 8,
+        "additionalFields": {
+          "keyword": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('keyword', 'Search keywords, 1 to 4 words') }}",
+          "tags": [
+            "story"
+          ]
+        }
+      }
+    },
+    {
+      "id": "b0d3b52c-9b26-42a3-a1fb-95569a4f4825",
+      "name": "Wikipedia",
+      "type": "@n8n/n8n-nodes-langchain.toolWikipedia",
+      "typeVersion": 1,
+      "position": [
+        2320,
+        360
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a12688a0-ac56-4db7-a36a-3f26d5df5efc",
+      "name": "Research Brief Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2440,
+        360
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\": \"object\", \"required\": [\"summary\", \"key_points\", \"caveats\", \"audience_takeaway\"], \"properties\": {\"summary\": {\"type\": \"string\"}, \"key_points\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"point\", \"source_url\"], \"properties\": {\"point\": {\"type\": \"string\"}, \"source_url\": {\"type\": \"string\"}}}}, \"caveats\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"audience_takeaway\": {\"type\": \"string\"}}}"
+      }
+    },
+    {
+      "id": "20adb4fb-20bd-4a3b-9f56-4f124e03d83f",
+      "name": "Check Brief Grounding",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Grounding check on the Researcher agent. Every key point must cite a URL that really appeared\n// in the starting sources or in a tool result (Hacker News search / Wikipedia). Points citing\n// anything else are dropped; fewer than 3 grounded points fails the run.\nconst pick = $('Validate Pick').first().json;\nconst res = $json;\nconst brief = res.output || {};\nconst steps = Array.isArray(res.intermediateSteps) ? res.intermediateSteps : [];\nconst observations = steps.map((s) => (typeof s.observation === 'string' ? s.observation : JSON.stringify(s.observation ?? ''))).join('\\n');\nconst obsLower = observations.toLowerCase();\n\nconst norm = (u) => String(u || '').trim().replace(/^http:\\/\\//, 'https://').replace(/[?&](utm_[^&]+|oc=\\d+)/g, '').replace(/[).,]+$/, '').replace(/\\/$/, '');\nconst allowed = new Set();\npick.sources.forEach((s) => { if (s.url) allowed.add(norm(s.url)); if (s.discussion_url) allowed.add(norm(s.discussion_url)); });\n(observations.match(/https?:\\/\\/[^\\s\"'<>\\\\]+/g) || []).forEach((u) => allowed.add(norm(u)));\n(observations.match(/\"objectID\":\\s*\"?(\\d+)/g) || []).forEach((m) => allowed.add(`https://news.ycombinator.com/item?id=${m.match(/(\\d+)/)[1]}`));\n\nconst grounded = (url) => {\n  const u = norm(url);\n  if (!u) return false;\n  if (allowed.has(u)) return true;\n  const wiki = u.match(/^https:\\/\\/en\\.wikipedia\\.org\\/wiki\\/(.+)$/);\n  if (wiki) {\n    const title = decodeURIComponent(wiki[1]).replace(/_/g, ' ').toLowerCase();\n    return obsLower.includes('page: ' + title);\n  }\n  return false;\n};\n\nconst points = Array.isArray(brief.key_points) ? brief.key_points : [];\nconst kept = points.filter((p) => p && p.point && grounded(p.source_url)).map((p) => ({ point: String(p.point).trim(), source_url: norm(p.source_url) }));\nconst dropped = points.length - kept.length;\nif (kept.length < 3) {\n  throw new Error(`Research brief has only ${kept.length} grounded key points (${dropped} dropped for citing URLs that no tool returned).`);\n}\n\nreturn [{ json: {\n  post_key: pick.post_key,\n  topic: pick.topic,\n  angle: pick.angle,\n  why_now: pick.why_now,\n  sources: pick.sources,\n  brief: {\n    summary: String(brief.summary || '').trim(),\n    key_points: kept.slice(0, 8),\n    caveats: (Array.isArray(brief.caveats) ? brief.caveats : []).map(String).slice(0, 5),\n    audience_takeaway: String(brief.audience_takeaway || '').trim()\n  },\n  research_stats: { tool_calls: steps.length, points_returned: points.length, points_dropped: dropped },\n  attempt: 0,\n  feedback: '',\n  previous_draft: null,\n  editor_history: []\n} }];\n"
+      }
+    },
+    {
+      "id": "d3771059-5464-4e71-982f-b62afc59f574",
+      "name": "Draft Request",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ae38bd1c-f435-4394-8de3-d0d56f27f134",
+      "name": "Writer Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2880,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write one piece of content in three formats from the research brief below.\n\nBRAND: {{ $(\"Engine Settings\").first().json.brand_name }}\nNICHE: {{ $(\"Engine Settings\").first().json.niche }}\nAUDIENCE: {{ $(\"Engine Settings\").first().json.audience }}\nVOICE: {{ $(\"Engine Settings\").first().json.voice }}\nLANGUAGE: {{ $(\"Engine Settings\").first().json.language }}\n\nTOPIC: {{ $json.topic }}\nANGLE: {{ $json.angle }}\nWHY NOW: {{ $json.why_now }}\n\nRESEARCH BRIEF (the ONLY facts you may use):\n{{ JSON.stringify($json.brief, null, 2) }}\n\nRULES\n- Use only facts from the brief. No invented numbers, percentages, quotes, names or dates. If you are not sure a number is in the brief, do not use it.\n- linkedin_post: 120 to 220 words. The first line is a hook under 15 words. Short paragraphs. One concrete takeaway. End with a question to the reader. No hashtags and no links in the body.\n- x_thread: 3 to 6 tweets, each under 270 characters. Tweet 1 works on its own. No hashtags.\n- newsletter_blurb: 50 to 90 words, plain and useful, ending with the most relevant source URL from the brief.\n- hashtags: 3 to 5, without the # sign.\n- Never use these phrases: {{ $(\"Engine Settings\").first().json.banned_phrases }}\n{{ $json.attempt > 0 ? \"\\nREVISION ROUND \" + $json.attempt + \". The editor rejected the previous draft. Fix EVERY issue below and keep what already worked.\\nEDITOR FEEDBACK:\\n\" + $json.feedback + \"\\n\\nPREVIOUS DRAFT:\\n\" + JSON.stringify($json.previous_draft, null, 2) : \"\" }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are the Writer in a small content team. You turn a verified research brief into posts people actually want to read. You only use facts from the brief."
+            }
+          ]
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "9ae58045-2809-46d0-907c-b0403e0ad531",
+      "name": "gpt-5-mini (Writer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2800,
+        340
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "options": {
+          "reasoningEffort": "low",
+          "timeout": 180000
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAIAPI_CREDENTIAL",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "id": "b4d8b67c-0b6b-445d-bd6a-60404b113436",
+      "name": "Draft Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2960,
+        340
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\": \"object\", \"required\": [\"linkedin_post\", \"x_thread\", \"newsletter_blurb\", \"hashtags\"], \"properties\": {\"linkedin_post\": {\"type\": \"string\"}, \"x_thread\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"newsletter_blurb\": {\"type\": \"string\"}, \"hashtags\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}}"
+      }
+    },
+    {
+      "id": "2c306c2d-a5f6-4b5f-86c1-57e782fd875e",
+      "name": "Lint Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Deterministic lint on the Writer's draft before the Editor sees it: platform limits,\n// banned phrases, and any number that does not appear in the research brief.\nconst req = $('Draft Request').first().json;\nconst cfg = $('Engine Settings').first().json;\nconst out = (j) => { let o = j.output ?? j.text; if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '')); } catch (e) { o = null; } } return o || {}; };\nconst d = out($json);\nconst li = String(d.linkedin_post || '').trim();\nconst thread = (Array.isArray(d.x_thread) ? d.x_thread : []).map((t) => String(t).trim()).filter(Boolean);\nconst blurb = String(d.newsletter_blurb || '').trim();\nconst hashtags = (Array.isArray(d.hashtags) ? d.hashtags : []).map((t) => String(t).replace(/^#/, '').replace(/[^\\p{L}\\p{N}_]/gu, '')).filter(Boolean).slice(0, 5);\nif (!li) throw new Error('Writer returned no LinkedIn post: ' + JSON.stringify($json).slice(0, 300));\n\nconst lint = [];\nconst words = li.split(/\\s+/).filter(Boolean).length;\nif (words < 90 || words > 250) lint.push(`LinkedIn post is ${words} words, target is 120-220.`);\nif (li.length > 3000) lint.push('LinkedIn post is over 3,000 characters.');\nif (thread.length < 3 || thread.length > 6) lint.push(`X thread has ${thread.length} tweets, target is 3-6.`);\nthread.forEach((t, i) => { if (t.length > 280) lint.push(`Tweet ${i + 1} is ${t.length} characters, max is 280.`); });\nconst bw = blurb.split(/\\s+/).filter(Boolean).length;\nif (bw < 35 || bw > 110) lint.push(`Newsletter blurb is ${bw} words, target is 50-90.`);\n\nconst all = [li, ...thread, blurb].join('\\n');\nString(cfg.banned_phrases || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)\n  .forEach((b) => { if (all.toLowerCase().includes(b)) lint.push(`Uses the banned phrase \"${b}\".`); });\n\nconst factText = JSON.stringify(req.brief) + ' ' + req.sources.map((s) => s.title).join(' ') + ' ' + req.topic + ' ' + req.angle + ' ' + req.why_now;\nconst nums = [...new Set((all.replace(/https?:\\/\\/\\S+/g, '').match(/\\d[\\d,.]*\\d%?|\\d%/g) || []).map((n) => n.replace(/[.,]$/, '')))];\nconst unsupported = nums.filter((n) => !factText.includes(n) && !factText.includes(n.replace(/,/g, '')));\nif (unsupported.length) lint.push(`These numbers are not in the research brief, remove them or use only brief facts: ${unsupported.join(', ')}.`);\n\nreturn [{ json: {\n  ...req,\n  draft: { linkedin_post: li, x_thread: thread, newsletter_blurb: blurb, hashtags },\n  lint,\n  metrics: {\n    linkedin_words: words,\n    linkedin_hook_words: li.split('\\n')[0].split(/\\s+/).filter(Boolean).length,\n    linkedin_ends_with_question: /\\?\\s*$/.test(li.replace(/(#\\S+\\s*)+$/, '').trim()),\n    x_thread_tweets: thread.length,\n    longest_tweet_chars: thread.reduce((m, t) => Math.max(m, t.length), 0),\n    newsletter_words: bw,\n    newsletter_ends_with_url: /https?:\\/\\/\\S+\\s*$/.test(blurb)\n  }\n} }];\n"
+      }
+    },
+    {
+      "id": "2724e71b-71c6-45c5-b586-770d0926da3b",
+      "name": "Editor Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        3360,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Review this draft against the research brief and the rules. You did not write it.\n\nAUDIENCE: {{ $(\"Engine Settings\").first().json.audience }}\nVOICE: {{ $(\"Engine Settings\").first().json.voice }}\n\nRESEARCH BRIEF (the only allowed facts):\n{{ JSON.stringify($json.brief, null, 2) }}\n\nDRAFT (round {{ $json.attempt + 1 }}):\n{{ JSON.stringify($json.draft, null, 2) }}\n\nMEASURED BY CODE (exact, do not recount or comment on lengths):\n{{ JSON.stringify($json.metrics) }}\n\nAUTOMATED LINT FINDINGS (each one must be fixed):\n{{ $json.lint.length ? $json.lint.map(l => \"- \" + l).join(\"\\n\") : \"none\" }}\n\nYOUR FEEDBACK FROM THE PREVIOUS ROUND (check whether it was applied):\n{{ $json.feedback || \"none, this is the first round\" }}\n\nPLATFORM RULES: LinkedIn hook under 15 words, ends with a question, no hashtags in the body (the hashtags field is appended when publishing). X thread 3-6 tweets, adapted for X rather than copied from LinkedIn. Newsletter blurb ends with a source URL. Lengths are enforced by the lint step above.\n\nSCORING RUBRIC (overall score 1-10):\n- 9-10: accurate, strong specific hook, clear and useful, ready to publish as is.\n- 8: accurate and publishable; only optional polish left.\n- 6-7: accurate but one real weakness (weak hook, vague advice, off-voice) that a reader would notice.\n- 4-5: an unsupported claim, a missing core idea from the brief, or several real weaknesses.\n- 1-3: inaccurate or off-topic.\nDo not lower the score for optional preferences. If every item from your previous feedback was fixed and nothing new is wrong, score 8 or higher.\n\nReturn:\n- unsupported_claims: every statement, number or name that is NOT supported by the brief. Empty array if none.\n- accuracy_ok: true only if unsupported_claims is empty.\n- issues: only changes that are REQUIRED to reach 8, at most 4, each one instruction for the writer. Never list something that is already fine, and never list optional ideas. Empty array if none.\n- verdict: \"approve\" if the score is {{ $(\"Engine Settings\").first().json.min_editor_score }} or higher, accuracy_ok is true and there are no lint findings. Otherwise \"revise\".\n- strengths: one sentence on what works.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are the Editor in a small content team, running on a different model from the Writer on purpose. You are strict about accuracy: anything not supported by the research brief is a problem. You are calibrated, not harsh: you score with the rubric you are given and only raise issues that need a change."
+            }
+          ]
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "58fb2f10-3d76-4398-9eaf-f7fa3bcf7989",
+      "name": "Claude (Editor)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        3280,
+        340
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5",
+          "cachedResultName": "Claude Sonnet 5"
+        },
+        "options": {
+          "maxTokensToSample": 8000,
+          "thinkingMode": "disabled"
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "REPLACE_WITH_ANTHROPICAPI_CREDENTIAL",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "caad6817-67df-4485-8b2b-89c4c2b41138",
+      "name": "Review Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3440,
+        340
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\": \"object\", \"required\": [\"score\", \"accuracy_ok\", \"unsupported_claims\", \"issues\", \"verdict\", \"strengths\"], \"properties\": {\"score\": {\"type\": \"number\", \"description\": \"1-10 overall\"}, \"accuracy_ok\": {\"type\": \"boolean\"}, \"unsupported_claims\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"issues\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"verdict\": {\"type\": \"string\", \"enum\": [\"approve\", \"revise\"]}, \"strengths\": {\"type\": \"string\"}}}"
+      }
+    },
+    {
+      "id": "c31d1de9-26d4-4fd1-a08c-e253a3494ce7",
+      "name": "Revision Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Supervisor logic (deterministic, not an LLM): decides approve / revise / hand to a human.\n// approve = Editor verdict approve AND score >= min AND no unsupported claims AND lint clean.\nconst cur = $('Lint Draft').first().json;\nconst cfg = $('Engine Settings').first().json;\nconst out = (j) => { let o = j.output ?? j.text; if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '')); } catch (e) { o = null; } } return o || {}; };\nconst r = out($json);\nconst score = Number.isFinite(Number(r.score)) ? Math.max(0, Math.min(10, Number(r.score))) : 0;\nconst claims = (Array.isArray(r.unsupported_claims) ? r.unsupported_claims : []).map(String).filter((c) => c.trim());\nconst accuracyOk = r.accuracy_ok === true && claims.length === 0;\nconst issues = [\n  ...(cur.lint || []),\n  ...claims.map((c) => 'Unsupported claim, remove or rephrase from the brief: ' + c),\n  ...(Array.isArray(r.issues) ? r.issues.map(String).filter((s) => s.trim()) : [])\n].slice(0, 10);\nconst passed = r.verdict === 'approve' && score >= Number(cfg.min_editor_score) && accuracyOk && (cur.lint || []).length === 0;\nconst attempt = Number(cur.attempt || 0) + 1;\nconst history = [...(cur.editor_history || []), { attempt, score, verdict: r.verdict || 'invalid', accuracy_ok: accuracyOk, issues }];\nconst decision = passed ? 'ready' : (attempt > Number(cfg.max_revisions) ? 'needs_human_edit' : 'revise');\n\nreturn [{ json: {\n  ...cur,\n  attempt,\n  feedback: issues.map((s, i) => `${i + 1}. ${s}`).join('\\n'),\n  previous_draft: cur.draft,\n  editor_score: score,\n  editor_verdict: r.verdict || 'invalid',\n  editor_strengths: String(r.strengths || ''),\n  editor_history: history,\n  decision\n} }];\n"
+      }
+    },
+    {
+      "id": "843a6355-6098-457a-8d82-3baebb476598",
+      "name": "Needs Revision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3840,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.decision }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "revise"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "ad80489b-07ee-45dc-87f7-bd34e1784741",
+      "name": "Art Director Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        4080,
+        200
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Design the illustration for this post.\n\nVISUAL STYLE: {{ $(\"Engine Settings\").first().json.visual_style }}\nTOPIC: {{ $json.topic }}\nLINKEDIN POST:\n{{ $json.draft.linkedin_post }}\n\nReturn:\n- card_headline: max 8 words, punchy, for a title card (no hashtags, no emojis).\n- image_prompt: one simple metaphorical scene (subject, composition, colours) that fits the style. No text, letters, logos, screenshots or real people.\n- alt_text: one sentence describing the image for screen readers.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You are the Art Director in a small content team. You design one simple, on-brand illustration concept per post. Concepts are metaphorical scenes without any text, logos or real people."
+            }
+          ]
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "50bd590a-4a34-4752-8061-b773ace8255b",
+      "name": "gpt-5-mini (Art Director)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        4000,
+        360
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "options": {
+          "reasoningEffort": "low",
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAIAPI_CREDENTIAL",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "id": "9fbaa7e3-370a-4599-a1fb-d08fc3643de9",
+      "name": "Visual Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        4160,
+        360
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\": \"object\", \"required\": [\"card_headline\", \"image_prompt\", \"alt_text\"], \"properties\": {\"card_headline\": {\"type\": \"string\", \"description\": \"Max 8 words, for the title card\"}, \"image_prompt\": {\"type\": \"string\", \"description\": \"Scene description only, no text in the image\"}, \"alt_text\": {\"type\": \"string\"}}}"
+      }
+    },
+    {
+      "id": "889c7e36-0b8a-460e-85e6-802b7cefa52f",
+      "name": "Prepare Visual",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4320,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Combines the Art Director's output with the brand visual style into one image job.\nconst gate = $('Revision Gate').first().json;\nconst cfg = $('Engine Settings').first().json;\nconst out = (j) => { let o = j.output ?? j.text; if (typeof o === 'string') { try { o = JSON.parse(o.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '')); } catch (e) { o = null; } } return o || {}; };\nconst a = out($json);\nconst headline = String(a.card_headline || gate.topic).replace(/\\s+/g, ' ').trim().split(' ').slice(0, 9).join(' ');\nconst scene = String(a.image_prompt || '').trim();\nif (!scene) throw new Error('Art Director returned no image prompt');\nreturn [{ json: {\n  post_key: gate.post_key,\n  card_headline: headline,\n  alt_text: String(a.alt_text || headline).trim().slice(0, 300),\n  image_prompt: `${cfg.visual_style}. ${scene}. Landscape 16:9 composition for a LinkedIn post. No text, no letters, no logos, no watermarks, no real people.`,\n  image_provider: String(cfg.image_provider || 'demo').toLowerCase()\n} }];\n"
+      }
+    },
+    {
+      "id": "4fc093b2-2a92-41e2-b7f1-3bd88e08643e",
+      "name": "Image Provider",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4560,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "demo",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.image_provider }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "demo"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "gemini",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.image_provider }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "gemini"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "openai",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.image_provider }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "openai"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7bd260ba-da70-4301-a06b-41b3aaa3d247",
+      "name": "Render Title Card (demo)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        40
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Keyless demo illustrator: renders a branded 1200x675 SVG title card with the headline.\n// Lets the whole pipeline run without an image-generation API key.\nconst v = $json;\nconst cfg = $('Engine Settings').first().json;\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst wrap = (text, max) => {\n  const lines = [];\n  let line = '';\n  for (const w of String(text).split(/\\s+/)) {\n    if ((line + ' ' + w).trim().length > max && line) { lines.push(line); line = w; } else { line = (line + ' ' + w).trim(); }\n  }\n  if (line) lines.push(line);\n  return lines.slice(0, 4);\n};\nconst lines = wrap(v.card_headline, 24);\nconst palettes = [['#0f172a', '#4f46e5'], ['#111827', '#0d9488'], ['#1e1b4b', '#db2777'], ['#052e16', '#16a34a']];\nconst p = palettes[[...v.post_key].reduce((n, c) => n + c.charCodeAt(0), 0) % palettes.length];\nconst startY = 337 - (lines.length - 1) * 38;\nconst svg = `<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1200\" height=\"675\" viewBox=\"0 0 1200 675\">\n<defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"${p[0]}\"/><stop offset=\"1\" stop-color=\"${p[1]}\"/></linearGradient></defs>\n<rect width=\"1200\" height=\"675\" fill=\"url(#g)\"/>\n<circle cx=\"1050\" cy=\"120\" r=\"220\" fill=\"#ffffff\" opacity=\"0.06\"/><circle cx=\"120\" cy=\"600\" r=\"160\" fill=\"#ffffff\" opacity=\"0.05\"/>\n<text x=\"80\" y=\"110\" font-family=\"Inter,Segoe UI,Arial,sans-serif\" font-size=\"26\" fill=\"#ffffff\" opacity=\"0.75\" letter-spacing=\"3\">${esc(String(cfg.brand_name).toUpperCase())}</text>\n${lines.map((l, i) => `<text x=\"80\" y=\"${startY + i * 76}\" font-family=\"Inter,Segoe UI,Arial,sans-serif\" font-size=\"64\" font-weight=\"700\" fill=\"#ffffff\">${esc(l)}</text>`).join('\\n')}\n<rect x=\"80\" y=\"${startY + lines.length * 76 - 30}\" width=\"120\" height=\"8\" rx=\"4\" fill=\"#ffffff\" opacity=\"0.85\"/>\n<text x=\"80\" y=\"620\" font-family=\"Inter,Segoe UI,Arial,sans-serif\" font-size=\"22\" fill=\"#ffffff\" opacity=\"0.6\">Demo title card · swap image_provider to gemini or openai for AI art</text>\n</svg>`;\nreturn [{ json: { ...v, image_mime: 'image/svg+xml', image_b64: Buffer.from(svg, 'utf8').toString('base64'), image_bytes: Buffer.byteLength(svg) } }];\n"
+      }
+    },
+    {
+      "id": "be64ea63-4323-4ff1-ad90-b9b1b66e79e2",
+      "name": "Generate Image (Nano Banana)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        4800,
+        200
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "generate",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "models/gemini-3.1-flash-image-preview"
+        },
+        "prompt": "={{ $json.image_prompt }}",
+        "options": {
+          "binaryPropertyOutput": "data"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_GOOGLEPALMAPI_CREDENTIAL",
+          "name": "Google Gemini (PaLM) API"
+        }
+      }
+    },
+    {
+      "id": "81178729-0bdd-45c1-848e-ce684bd38fea",
+      "name": "Encode Image",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5040,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Turns the generated image binary (Gemini or OpenAI) into base64 for the queue table.\nconst v = $('Prepare Visual').first().json;\nconst item = $input.first();\nif (!item.binary || !item.binary.data) throw new Error('The image provider returned no image binary');\nconst buf = await this.helpers.getBinaryDataBuffer(0, 'data');\nif (buf.length > 5 * 1024 * 1024) throw new Error(`Image is ${buf.length} bytes, over the 5 MB limit`);\nreturn [{ json: { ...v, image_mime: item.binary.data.mimeType || 'image/png', image_b64: buf.toString('base64'), image_bytes: buf.length } }];\n"
+      }
+    },
+    {
+      "id": "9b355711-d32b-4345-8b7e-6c4303b46460",
+      "name": "Generate Image (OpenAI)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        4800,
+        360
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "generate",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-image-1"
+        },
+        "prompt": "={{ $json.image_prompt }}",
+        "options": {
+          "binaryPropertyOutput": "data",
+          "quality": "medium",
+          "size": "1536x1024"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAIAPI_CREDENTIAL",
+          "name": "OpenAI"
+        }
+      }
+    },
+    {
+      "id": "0ff65480-20ae-42ec-a3c0-a48a5d47f51f",
+      "name": "Assemble Post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Final record for the approval queue. Drafts the Editor never approved are still queued,\n// but as needs_human_edit with the Editor's open issues, so no work is lost.\nconst gate = $('Revision Gate').first().json;\nconst img = $json;\nconst rand = (len) => Array.from({ length: len }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');\nconst status = gate.decision === 'ready' ? 'pending_approval' : 'needs_human_edit';\nreturn [{ json: {\n  post_key: gate.post_key,\n  status,\n  topic: gate.topic,\n  angle: gate.angle,\n  why_now: gate.why_now,\n  sources_json: JSON.stringify(gate.sources.map((s) => ({ id: s.id, source: s.source, title: s.title, url: s.url }))),\n  brief_json: JSON.stringify(gate.brief),\n  linkedin_post: gate.draft.linkedin_post,\n  x_thread_json: JSON.stringify(gate.draft.x_thread),\n  newsletter_blurb: gate.draft.newsletter_blurb,\n  hashtags: gate.draft.hashtags.map((t) => '#' + t).join(' '),\n  image_provider: img.image_provider,\n  image_prompt: img.image_prompt,\n  alt_text: img.alt_text,\n  image_mime: img.image_mime,\n  image_b64: img.image_b64,\n  editor_score: gate.editor_score,\n  editor_attempts: gate.attempt,\n  editor_feedback: status === 'needs_human_edit' ? gate.feedback : gate.editor_strengths,\n  editor_history_json: JSON.stringify(gate.editor_history),\n  review_token: rand(24),\n  error: ''\n} }];\n"
+      }
+    },
+    {
+      "id": "bfe4a98c-ae44-4d49-b494-91d086c5ad59",
+      "name": "Queue for Approval",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5520,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "ce_posts"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "post_key",
+              "displayName": "post_key",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "angle",
+              "displayName": "angle",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "why_now",
+              "displayName": "why_now",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sources_json",
+              "displayName": "sources_json",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "brief_json",
+              "displayName": "brief_json",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "linkedin_post",
+              "displayName": "linkedin_post",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "x_thread_json",
+              "displayName": "x_thread_json",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "newsletter_blurb",
+              "displayName": "newsletter_blurb",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hashtags",
+              "displayName": "hashtags",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image_provider",
+              "displayName": "image_provider",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image_prompt",
+              "displayName": "image_prompt",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "alt_text",
+              "displayName": "alt_text",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image_mime",
+              "displayName": "image_mime",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image_b64",
+              "displayName": "image_b64",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "editor_score",
+              "displayName": "editor_score",
+              "type": "number",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "editor_attempts",
+              "displayName": "editor_attempts",
+              "type": "number",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "editor_feedback",
+              "displayName": "editor_feedback",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "editor_history_json",
+              "displayName": "editor_history_json",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_token",
+              "displayName": "review_token",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "type": "dateTime",
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "type": "string",
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eaaabbd7-071d-430c-aba8-3f3c257d1f7d",
+      "name": "Run Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5760,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "post_key",
+              "value": "={{ $(\"Assemble Post\").item.json.post_key }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "status",
+              "value": "={{ $(\"Assemble Post\").item.json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "topic",
+              "value": "={{ $(\"Assemble Post\").item.json.topic }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "editor_score",
+              "value": "={{ $(\"Assemble Post\").item.json.editor_score }}",
+              "type": "number"
+            },
+            {
+              "id": "r5",
+              "name": "editor_rounds",
+              "value": "={{ $(\"Assemble Post\").item.json.editor_attempts }}",
+              "type": "number"
+            },
+            {
+              "id": "r6",
+              "name": "next_step",
+              "value": "={{ $(\"Assemble Post\").item.json.status === \"pending_approval\" ? \"Review it at \" + $(\"Engine Settings\").first().json.review_page_url : \"Editor did not approve after the max revisions. Open the review page, edit and decide.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "47ee0666-3bef-4574-9bea-e3fbe72c4520",
+      "name": "Sticky Note f6a0f673",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -380
+      ],
+      "parameters": {
+        "content": "## CE 01 · Research → Write → Edit → Illustrate → Queue\nFive agents, one deterministic supervisor:\n1. **Trend Scout** picks a topic from real signals (HN, Google News, DEV). Must cite signal ids.\n2. **Researcher** (tool-using agent: Hacker News search + Wikipedia) writes a brief. Points citing URLs no tool returned are dropped.\n3. **Writer** (gpt-5-mini) drafts LinkedIn + X thread + newsletter blurb.\n4. **Editor** (Claude, a different model on purpose) scores it; a code **Revision Gate** loops back to the Writer with feedback, max 2 revisions.\n5. **Art Director** designs the visual; image provider is `demo` (keyless SVG card), `gemini` or `openai`.\nNothing is published: posts land in `ce_posts` as `pending_approval` for CE 02.",
+        "color": 5,
+        "width": 760,
+        "height": 330
+      }
+    }
+  ],
+  "connections": {
+    "Weekdays 08:00": {
+      "main": [
+        [
+          {
+            "node": "Engine Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Engine Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Recent Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Engine Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recent Posts": {
+      "main": [
+        [
+          {
+            "node": "Fetch HN Front Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch HN Front Page": {
+      "main": [
+        [
+          {
+            "node": "Fetch Google News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Google News": {
+      "main": [
+        [
+          {
+            "node": "Fetch DEV Community",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch DEV Community": {
+      "main": [
+        [
+          {
+            "node": "Build Signal List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Signal List": {
+      "main": [
+        [
+          {
+            "node": "Trend Scout Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trend Scout Agent": {
+      "main": [
+        [
+          {
+            "node": "Validate Pick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-5-mini (Scout)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Trend Scout Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scout Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Trend Scout Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Pick": {
+      "main": [
+        [
+          {
+            "node": "Researcher Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Researcher Agent": {
+      "main": [
+        [
+          {
+            "node": "Check Brief Grounding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-5-mini (Researcher)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Researcher Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Hacker News": {
+      "ai_tool": [
+        [
+          {
+            "node": "Researcher Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wikipedia": {
+      "ai_tool": [
+        [
+          {
+            "node": "Researcher Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Brief Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Researcher Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Brief Grounding": {
+      "main": [
+        [
+          {
+            "node": "Draft Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Request": {
+      "main": [
+        [
+          {
+            "node": "Writer Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writer Agent": {
+      "main": [
+        [
+          {
+            "node": "Lint Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-5-mini (Writer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Writer Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Writer Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lint Draft": {
+      "main": [
+        [
+          {
+            "node": "Editor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Editor Agent": {
+      "main": [
+        [
+          {
+            "node": "Revision Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude (Editor)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Editor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Editor Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revision Gate": {
+      "main": [
+        [
+          {
+            "node": "Needs Revision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Revision?": {
+      "main": [
+        [
+          {
+            "node": "Draft Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Art Director Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Art Director Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Visual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-5-mini (Art Director)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Art Director Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Visual Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Art Director Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Visual": {
+      "main": [
+        [
+          {
+            "node": "Image Provider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Provider": {
+      "main": [
+        [
+          {
+            "node": "Render Title Card (demo)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Image (Nano Banana)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Image (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Title Card (demo)": {
+      "main": [
+        [
+          {
+            "node": "Assemble Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Image (Nano Banana)": {
+      "main": [
+        [
+          {
+            "node": "Encode Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encode Image": {
+      "main": [
+        [
+          {
+            "node": "Assemble Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Image (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Encode Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Post": {
+      "main": [
+        [
+          {
+            "node": "Queue for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue for Approval": {
+      "main": [
+        [
+          {
+            "node": "Run Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "errorWorkflow": "ceContentEng0000",
+    "executionTimeout": 900
+  },
+  "active": false,
+  "nodeGroups": [
+    {
+      "id": "d3bf88b1-d348-47f1-a115-4cc5ef6b9fd1",
+      "name": "Collect trend signals",
+      "nodeNames": [
+        "Get Recent Posts",
+        "Fetch HN Front Page",
+        "Fetch Google News",
+        "Fetch DEV Community",
+        "Build Signal List"
+      ],
+      "description": "Reads recent topics, pulls Hacker News front page, Google News RSS and DEV top posts, and numbers them S1..Sn"
+    },
+    {
+      "id": "3e4838e9-7bc9-4b8f-bdfd-5c48689dc05c",
+      "name": "Trend Scout agent",
+      "nodeNames": [
+        "Trend Scout Agent",
+        "gpt-5-mini (Scout)",
+        "Scout Output",
+        "Validate Pick"
+      ],
+      "description": "gpt-5-mini picks one timely topic citing signal ids; code rejects invented ids and repeats of recent topics"
+    },
+    {
+      "id": "f0199ae4-c379-40fa-8420-d8032157b708",
+      "name": "Researcher agent",
+      "nodeNames": [
+        "Researcher Agent",
+        "gpt-5-mini (Researcher)",
+        "Search Hacker News",
+        "Wikipedia",
+        "Research Brief Output",
+        "Check Brief Grounding"
+      ],
+      "description": "Tool-using agent builds a cited brief; code drops points whose URL no tool returned and needs 3+ grounded points"
+    },
+    {
+      "id": "efbb4576-b0b1-48f6-a191-407940950cae",
+      "name": "Illustrate & queue",
+      "nodeNames": [
+        "Art Director Agent",
+        "gpt-5-mini (Art Director)",
+        "Visual Output",
+        "Prepare Visual",
+        "Image Provider",
+        "Render Title Card (demo)",
+        "Generate Image (Nano Banana)",
+        "Generate Image (OpenAI)",
+        "Encode Image",
+        "Assemble Post",
+        "Queue for Approval",
+        "Run Summary"
+      ],
+      "description": "Art Director designs the visual, demo/Gemini/OpenAI renders it, the post is queued as pending_approval"
+    },
+    {
+      "id": "459ae974-d19f-4e4b-89de-f8b0c25ee07f",
+      "name": "Writer ⇄ Editor loop",
+      "nodeNames": [
+        "Writer Agent",
+        "gpt-5-mini (Writer)",
+        "Draft Output",
+        "Lint Draft",
+        "Editor Agent",
+        "Claude (Editor)",
+        "Review Output",
+        "Revision Gate"
+      ],
+      "description": "Writer drafts 3 formats, code lint + Claude editor review it; Needs Revision? loops back with feedback, max 2 times"
+    }
+  ]
+}
