@@ -10,7 +10,7 @@ Production-style AI automations built with **n8n**, LLMs and real business logic
 | 04 | AI Inbox Triage Agent | Classifies incoming email, drafts replies, logs to a sheet and alerts on urgent messages. | 🔜 Next |
 | 05 | Lead Enrichment & Outreach | Researches new leads, scores them with an LLM and drafts personalized outreach. | 🔜 Planned |
 | 06 | CV Screening Pipeline | Parses resumes, scores them against a job description and books interviews. | 🔜 Planned |
-| 07 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
+| 07 | [Multi-Agent Content Engine](07-multi-agent-content-engine/) | Five agents (trend scout, tool-using researcher, writer, Claude editor, art director) turn live trends into a fact-checked LinkedIn post, X thread and newsletter blurb with an image, queued for one-tap approval. | ✅ Built, tested (dry run) |
 
 ## How each project is documented
 
