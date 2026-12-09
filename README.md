@@ -8,7 +8,7 @@ Production-style AI automations built with **n8n**, LLMs and real business logic
 | 02 | [AI Carousel Autoposter](02-ai-carousel-autoposter/) | Plans a daily 3-slide carousel, renders it with Gemini Nano Banana, quality-checks every slide with GPT vision, waits for one-tap approval and publishes to Instagram and TikTok. | ✅ Built, tested in dry run |
 | 03 | [AI Restaurant Growth System](03-ai-restaurant-growth-system/) | QR opt-in rewards, an AI menu host grounded in a verified allergen database, table ordering, birthday/reminder/review automations and a referral loop, on 9 n8n workflows plus a PostgreSQL rules engine. | ✅ Built, tested end to end (dry run) |
 | 04 | AI Inbox Triage Agent | Classifies incoming email, drafts replies, logs to a sheet and alerts on urgent messages. | 🔜 Next |
-| 05 | Lead Enrichment & Outreach | Researches new leads, scores them with an LLM and drafts personalized outreach. | 🔜 Planned |
+| 05 | [Lead Enrichment & Outreach](05-lead-enrichment-outreach/) | Researches each inbound lead from its website (Firecrawl), scores it against an ICP with GPT-5-mini, and drafts a personalized email built only on quotes verified on the site. A human approves every send (dry run by default). | ✅ Built, tested in dry run |
 | 06 | CV Screening Pipeline | Parses resumes, scores them against a job description and books interviews. | 🔜 Planned |
 | 07 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
 
