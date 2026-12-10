@@ -1,0 +1,20 @@
+AI Automation Engineer (n8n) - Brightpath Analytics (fictional company)
+Location: Remote (EU) or Paris
+
+Brightpath Analytics helps mid-size retailers automate their back office. You will design, build and run AI-powered automations for our clients.
+
+What you will do
+- Build and maintain production workflows in n8n (self-hosted and cloud).
+- Integrate REST APIs, webhooks and OAuth2 services (CRMs, ERPs, Shopify, Google Workspace).
+- Write JavaScript/TypeScript for data transformation inside Code nodes and small services.
+- Add LLM features (classification, extraction, RAG assistants, AI agents) with OpenAI or Anthropic models, with guardrails and evaluations.
+- Store and query data in PostgreSQL / Supabase.
+- Document workflows and handle errors, retries and monitoring.
+
+Requirements
+- Required: at least 2 years of professional experience building automations, including hands-on n8n.
+- Required: solid JavaScript or TypeScript.
+- Experience integrating REST APIs and webhooks.
+Nice to have
+- LLM / AI agent projects in production.
+- SQL (PostgreSQL), Docker, a French or English speaking client-facing role.

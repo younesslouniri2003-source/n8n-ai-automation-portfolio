@@ -1,0 +1,335 @@
+{
+  "id": "cvScreenPipe0002",
+  "name": "CV 02 · Application Form",
+  "nodes": [
+    {
+      "id": "27f2f8d4-3f80-4260-b781-e2bed5f8ff76",
+      "name": "Application form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Apply for this role",
+        "formDescription": "Upload your CV as a PDF. We reply to every application within 5 working days.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full name",
+              "fieldName": "full_name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldName": "email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "CV (PDF, max 5 MB)",
+              "fieldName": "resume",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Privacy",
+              "fieldName": "consent",
+              "fieldType": "checkbox",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "I agree that my CV is processed (including an automated first screening reviewed by a recruiter) for this application and deleted after 6 months."
+                  }
+                ]
+              }
+            },
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "job_code"
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "cv-apply",
+          "buttonLabel": "Send application",
+          "appendAttribution": false,
+          "ignoreBots": true
+        }
+      },
+      "webhookId": "056ba2e1-c7cb-4c26-acf3-1d0d240bfa50"
+    },
+    {
+      "id": "34f3a7f5-0e0f-46f4-89db-f3506bc6c2b6",
+      "name": "Prepare resume file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Form path: find the uploaded resume, check it, and expose it as binary \"data\"\n// for the Extract from File node. One item in, one item out.\nconst MAX_BYTES = 5 * 1024 * 1024;\nconst item = $input.item;\nconst bin = item.binary || {};\nconst key = Object.keys(bin)[0];\nconst file = key ? bin[key] : null;\nconst mime = String(file?.mimeType || '').toLowerCase();\nconst name = String(file?.fileName || '');\nlet size = Number(file?.fileSize);\nif (!Number.isFinite(size)) {\n  // fileSize can be a human string (\"120 kB\") depending on the storage mode\n  const m = String(file?.fileSize || '').match(/([\\d.]+)\\s*(B|kB|KB|MB)/);\n  size = m ? Number(m[1]) * ({ B: 1, kB: 1024, KB: 1024, MB: 1024 * 1024 }[m[2]]) : 0;\n}\nconst isPdf = !!file && (mime === 'application/pdf' || /\\.pdf$/i.test(name));\nconst tooBig = size > MAX_BYTES;\nconst f = item.json;\nreturn {\n  json: {\n    candidate_name: f.full_name ?? f['Full name'] ?? '',\n    email: f.email ?? f['Email'] ?? '',\n    job_code: f.job_code ?? '',\n    consent: (c => Array.isArray(c) ? c.length > 0 : c === true || c === 'true')(f.consent ?? f['Privacy']),\n    file_ok: isPdf && !tooBig,\n    file_problem: !file ? 'No file was uploaded.' : !isPdf ? 'Please upload your CV as a PDF.' : tooBig ? 'The PDF is larger than 5 MB.' : '',\n    file_name: name,\n  },\n  binary: isPdf ? { data: file } : {},\n};\n"
+      }
+    },
+    {
+      "id": "73321197-9ec7-4ec3-899a-ca15ab4139f9",
+      "name": "Readable PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.file_ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "e36c46c0-7b6a-433e-af29-d3abea3af42a",
+      "name": "Extract text from PDF",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        -80
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "joinPages": true,
+          "maxPages": 10
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d393102b-3569-4054-9616-f25331c2633a",
+      "name": "Form → application",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "source",
+              "value": "form",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "candidate_name",
+              "value": "={{ $('Prepare resume file').item.json.candidate_name }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "email",
+              "value": "={{ $('Prepare resume file').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "job_code",
+              "value": "={{ $('Prepare resume file').item.json.job_code }}",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "consent",
+              "value": "={{ $('Prepare resume file').item.json.consent }}",
+              "type": "boolean"
+            },
+            {
+              "id": "f6",
+              "name": "resume_text",
+              "value": "={{ typeof $json.text === 'string' ? $json.text : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f7",
+              "name": "file_problem",
+              "value": "={{ $('Prepare resume file').item.json.file_problem || ($json.error ? 'We could not read this PDF. Please upload a text-based PDF (not a scan or a photo).' : '') }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c8221c97-2a1b-4891-9cc4-a23b06816faf",
+      "name": "Screen application (CV 04)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cvScreenPipe0004",
+          "cachedResultName": "CV 04 · Screening Engine"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "9e8ce9f5-964f-4820-9c1e-a3263e2cf6fb",
+      "name": "Show confirmation page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1360,
+        0
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "={{ $json.ok === true ? 'Application received' : 'We could not accept this application' }}",
+        "completionMessage": "={{ $json.message || 'Sorry, something went wrong on our side. Please try again in a few minutes.' }}"
+      }
+    },
+    {
+      "id": "38cfd1dc-fc86-4318-bbf3-66385a0b214a",
+      "name": "Sticky Note 38cfd1dc",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -176
+      ],
+      "parameters": {
+        "content": "## CV 02 · Application form\nPublic candidate form (link: `/form/cv-apply?job_code=JOB-...`). Checks the file is a PDF under 5 MB, extracts the text and hands everything to the **screening engine (CV 04)**. A scanned PDF still goes through: the engine sends it to a human.",
+        "color": 7,
+        "width": 848,
+        "height": 304
+      }
+    }
+  ],
+  "connections": {
+    "Application form": {
+      "main": [
+        [
+          {
+            "node": "Prepare resume file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare resume file": {
+      "main": [
+        [
+          {
+            "node": "Readable PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Readable PDF?": {
+      "main": [
+        [
+          {
+            "node": "Extract text from PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Form → application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text from PDF": {
+      "main": [
+        [
+          {
+            "node": "Form → application",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Form → application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form → application": {
+      "main": [
+        [
+          {
+            "node": "Screen application (CV 04)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screen application (CV 04)": {
+      "main": [
+        [
+          {
+            "node": "Show confirmation page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "cvScreenPipe0000"
+  },
+  "active": false
+}

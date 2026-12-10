@@ -1,0 +1,183 @@
+{
+  "id": "cvScreenPipe0003",
+  "name": "CV 03 · Application API",
+  "nodes": [
+    {
+      "id": "98b3c8ea-f34e-4f74-ba79-a30c0fc4f557",
+      "name": "POST /cv/applications (ATS / API)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cv/applications",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "dece1748-143b-43f9-a226-22779e5b1c99",
+      "credentials": {}
+    },
+    {
+      "id": "bdd01a57-aa49-4840-892a-265a40b06016",
+      "name": "API → application",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "source",
+              "value": "api",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "candidate_name",
+              "value": "={{ $json.body?.candidate_name ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "email",
+              "value": "={{ $json.body?.email ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "job_code",
+              "value": "={{ $json.body?.job_code ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "consent",
+              "value": "={{ $json.body?.consent === true || $json.body?.consent === 'true' }}",
+              "type": "boolean"
+            },
+            {
+              "id": "a6",
+              "name": "resume_text",
+              "value": "={{ typeof $json.body?.resume_text === 'string' ? $json.body.resume_text : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "file_problem",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "42bf90de-6e59-4560-8f02-e574f428a9a9",
+      "name": "Screen application (CV 04)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cvScreenPipe0004",
+          "cachedResultName": "CV 04 · Screening Engine"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "73c729fc-02df-4fb4-8125-c8cc432ab93e",
+      "name": "Respond to API",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $json.ok === true, message: $json.message || \"Sorry, something went wrong on our side. Please try again in a few minutes.\", application_id: $json.application_id || null, status: $json.status, recommendation: $json.recommendation || null, score: $json.score }) }}",
+        "options": {
+          "responseCode": "={{ $json.http_status || 500 }}"
+        }
+      }
+    },
+    {
+      "id": "cafcd5c1-028b-48b1-bab1-cf63fa0e0e1c",
+      "name": "Sticky Note cafcd5c1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        208
+      ],
+      "parameters": {
+        "content": "## CV 03 · Application API\nFor an ATS or a careers site: `POST /webhook/cv/applications` with header `X-API-Key` and JSON `{ candidate_name, email, job_code, consent, resume_text }`. Same screening engine as the form; answers with the application id, status, score and recommendation.",
+        "color": 7,
+        "width": 608,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "POST /cv/applications (ATS / API)": {
+      "main": [
+        [
+          {
+            "node": "API → application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API → application": {
+      "main": [
+        [
+          {
+            "node": "Screen application (CV 04)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screen application (CV 04)": {
+      "main": [
+        [
+          {
+            "node": "Respond to API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "cvScreenPipe0000"
+  },
+  "active": false
+}
