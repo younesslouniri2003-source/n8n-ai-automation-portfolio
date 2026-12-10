@@ -1,0 +1,1172 @@
+{
+  "id": "cvScreenPipe0005",
+  "name": "CV 05 · Interview Self-Booking",
+  "nodes": [
+    {
+      "id": "fb5fda8d-3c4e-40d7-8d52-872e6c51dfe4",
+      "name": "GET /cv/book (pick a time)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "cv/book",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        }
+      },
+      "webhookId": "f40ddc86-2fc2-4808-8091-b9ead2edef1d"
+    },
+    {
+      "id": "c8eab601-9e32-4081-8d3d-6bbc723a8c68",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "company_name",
+              "value": "Brightpath Analytics",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "timezone",
+              "value": "Europe/Paris",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "min_notice_hours",
+              "value": 12,
+              "type": "number"
+            },
+            {
+              "id": "s4",
+              "name": "max_slots_shown",
+              "value": 12,
+              "type": "number"
+            },
+            {
+              "id": "s5",
+              "name": "public_webhook_base",
+              "value": "https://YOUR-N8N-HOST/webhook",
+              "type": "string"
+            },
+            {
+              "id": "s6",
+              "name": "calendar_enabled",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dc7b6099-9d9b-450a-9b16-8eb0d16ef096",
+      "name": "POST /cv/book (confirm a time)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cv/book",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        }
+      },
+      "webhookId": "5e6d2ae7-d716-471f-a2e6-0015f18ee661"
+    },
+    {
+      "id": "f46423bf-69b8-4033-bf79-c5b16ed4e56a",
+      "name": "Normalize booking request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n1",
+              "name": "token",
+              "value": "={{ (t => /^[a-z0-9]{20,64}$/i.test(t) ? t : '__invalid__')(String($json.body?.token ?? $json.query?.token ?? '')) }}",
+              "type": "string"
+            },
+            {
+              "id": "n2",
+              "name": "slot_id",
+              "value": "={{ String($json.body?.slot_id ?? '').slice(0, 80) }}",
+              "type": "string"
+            },
+            {
+              "id": "n3",
+              "name": "action",
+              "value": "={{ $json.body?.slot_id ? 'book' : 'show' }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "877b68d1-1d73-4fd0-ba4c-32f2cfe09d81",
+      "name": "Find application by token",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_applications"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "booking_token",
+              "condition": "eq",
+              "keyValue": "={{ $json.token }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ad666a83-cecc-413f-bf4e-103ce208b412",
+      "name": "Booking a time?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize booking request').item.json.action }}",
+              "rightValue": "book",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c1e54e81-5a75-447e-9362-95707d55168b",
+      "name": "Check booking request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// POST /cv/book : checks the booking request before touching the slot.\nconst app = $('Find application by token').first().json;\nconst req = $('Normalize booking request').first().json;\nlet ok = false;\nlet status = 200;\nlet reason = '';\nif (!app || !app.application_id) { status = 404; reason = 'invalid_token'; }\nelse if (app.status === 'booked') { status = 409; reason = 'already_booked'; }\nelse if (app.status !== 'invited') { status = 410; reason = 'not_invited'; }\nelse if (!req.slot_id.startsWith(app.job_code + '-')) { status = 400; reason = 'slot_not_for_this_job'; }\nelse ok = true;\nreturn [{ json: { ok, http_status: status, reason, slot_id: req.slot_id, token: req.token, application_id: app?.application_id || '', job_code: app?.job_code || '' } }];\n"
+      }
+    },
+    {
+      "id": "2a8f77f1-4435-4c07-a0e8-f1f6fa922df9",
+      "name": "Load free slots",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_slots"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_code",
+              "condition": "eq",
+              "keyValue": "={{ $json.job_code || '__none__' }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "free"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5f1af290-f07a-4e68-8e6b-ccb5ae077755",
+      "name": "Render time picker",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// GET /cv/book?token=... : shows the candidate the free interview times.\nconst s = $('Settings').first().json;\nconst app = $('Find application by token').first().json;\nconst slotsRaw = $('Load free slots').all().map(i => i.json).filter(r => r && r.slot_id);\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst page = (title, body) => `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title>` +\n  `<style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2937}h1{font-size:1.4rem}button{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid #2563eb;background:#fff;color:#1d4ed8;border-radius:8px;font-size:1rem;cursor:pointer}button:hover{background:#eff6ff}.muted{color:#6b7280;font-size:.9rem}</style></head>` +\n  `<body><h1>${esc(title)}</h1>${body}<p class=\"muted\">${esc(s.company_name)} recruiting</p></body></html>`;\n\nlet status = 200;\nlet html;\nif (!app || !app.application_id) {\n  status = 404;\n  html = page('Link not valid', '<p>This booking link is not valid or has expired. Please reply to your invitation email.</p>');\n} else if (app.status === 'booked') {\n  const when = DateTime.fromISO(app.interview_start).setZone(s.timezone).toFormat(\"cccc d LLLL yyyy 'at' HH:mm\");\n  html = page('You are already booked', `<p>Your interview is on <b>${esc(when)}</b> (${esc(s.timezone)}). Check your email for the details.</p>`);\n} else if (app.status !== 'invited') {\n  status = 410;\n  html = page('Link not active', '<p>This invitation is no longer active. Please reply to your invitation email if you think this is a mistake.</p>');\n} else {\n  const earliest = DateTime.now().plus({ hours: s.min_notice_hours });\n  const slots = slotsRaw\n    .filter(r => r.status === 'free' && DateTime.fromISO(r.start_at) > earliest)\n    .sort((x, y) => x.start_at.localeCompare(y.start_at))\n    .slice(0, s.max_slots_shown);\n  if (slots.length === 0) {\n    html = page('No times available right now', '<p>All interview times are taken. Our recruiter has been told and will email you new times.</p>');\n  } else {\n    const buttons = slots.map(r => {\n      const label = DateTime.fromISO(r.start_at).setZone(s.timezone).toFormat(\"ccc d LLL · HH:mm\");\n      return `<button name=\"slot_id\" value=\"${esc(r.slot_id)}\">${esc(label)}</button>`;\n    }).join('');\n    html = page(`Pick your interview time, ${app.candidate_name.split(' ')[0]}`,\n      `<p>45 minutes, video call. Times are shown in ${esc(s.timezone)}.</p>` +\n      `<form method=\"post\" action=\"${s.public_webhook_base}/cv/book\"><input type=\"hidden\" name=\"token\" value=\"${esc(app.booking_token)}\">${buttons}</form>`);\n  }\n}\nreturn [{ json: { http_status: status, html } }];\n"
+      }
+    },
+    {
+      "id": "21524f3a-db35-479e-b282-c77277659463",
+      "name": "Respond with page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3300,
+        100
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.http_status }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "Referrer-Policy",
+                "value": "no-referrer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "0eda2517-af7b-49df-8ffd-4e29eb178e85",
+      "name": "Request OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "b38ee38e-5384-4048-9618-a0d6ebd39dfe",
+      "name": "Claim slot (only if still free)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_slots"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.slot_id }}"
+            },
+            {
+              "keyName": "job_code",
+              "condition": "eq",
+              "keyValue": "={{ $json.job_code }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "free"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "booked",
+            "application_id": "={{ $json.application_id }}"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "application_id",
+              "displayName": "application_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3d2663d7-1caa-4b7c-9b3b-c83a34dd408d",
+      "name": "Problem page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One place that turns every \"cannot book\" case into a friendly page.\nconst s = $('Settings').first().json;\nconst check = $('Check booking request').first().json;\nlet reason = check.reason;\nif (check.ok) {\n  let claimed = '';\n  try { claimed = $('Claim slot (only if still free)').first().json.slot_id || ''; } catch (e) { claimed = ''; }\n  reason = claimed ? 'already_booked' : 'slot_taken';\n}\nconst backLink = `${s.public_webhook_base}/cv/book?token=${encodeURIComponent(check.token)}`;\nconst PAGES = {\n  invalid_token: [404, 'Link not valid', '<p>This booking link is not valid. Please use the link in your invitation email.</p>'],\n  already_booked: [409, 'You already have an interview', `<p>You already booked an interview. <a href=\"${backLink}\">See your booking</a>.</p>`],\n  not_invited: [410, 'Link not active', '<p>This invitation is no longer active. Please reply to your invitation email.</p>'],\n  slot_not_for_this_job: [400, 'Time not available', `<p>That time is not available. <a href=\"${backLink}\">Pick another time</a>.</p>`],\n  slot_taken: [409, 'That time was just taken', `<p>Someone booked that time a moment ago. <a href=\"${backLink}\">Pick another time</a>.</p>`],\n};\nconst [status, title, body] = PAGES[reason] || [400, 'Something went wrong', '<p>Please try again from your invitation email.</p>'];\nconst html = `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2937}</style></head><body><h1>${title}</h1>${body}</body></html>`;\nreturn [{ json: { http_status: status, html, reason } }];\n"
+      }
+    },
+    {
+      "id": "1b5e1435-5a4a-49e4-9ede-91093e57200b",
+      "name": "Got the slot?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.slot_id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "3da5b4fd-2c02-4ec8-93c2-d0a21bbba4fd",
+      "name": "Mark application booked",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_applications"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "application_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Check booking request').first().json.application_id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "invited"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "booked",
+            "interview_slot_id": "={{ $json.slot_id }}",
+            "interview_start": "={{ $json.start_at }}"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "interview_slot_id",
+              "displayName": "interview_slot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "interview_start",
+              "displayName": "interview_start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "eb5ddbe3-db18-4937-8040-0e0541b47405",
+      "name": "Application updated?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.application_id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "2da8cefd-650b-4707-babe-a1335699e3db",
+      "name": "Build confirmations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The slot is ours and the application is marked booked: queue confirmations\n// for the candidate and the interviewer, and build the confirmation page.\nconst s = $('Settings').first().json;\nconst slot = $('Claim slot (only if still free)').first().json;\nconst app = $('Find application by token').first().json;\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst start = DateTime.fromISO(slot.start_at).setZone(s.timezone);\nconst when = start.toFormat(\"cccc d LLLL yyyy 'at' HH:mm\");\nconst messages = [\n  {\n    dedupe_key: `booked:${app.application_id}`,\n    kind: 'booking_confirmation',\n    application_id: app.application_id,\n    to_email: app.email,\n    subject: `Interview confirmed: ${when}`,\n    body_html: `<p>Hi ${esc(app.candidate_name.split(' ')[0])},</p><p>Your interview is confirmed for <b>${esc(when)}</b> (${esc(s.timezone)}). A calendar invitation with the video link follows.</p><p>${esc(s.company_name)} recruiting team</p>`,\n  },\n  {\n    dedupe_key: `booked-interviewer:${app.application_id}`,\n    kind: 'interviewer_notice',\n    application_id: app.application_id,\n    to_email: slot.interviewer_email,\n    subject: `Interview booked: ${app.candidate_name}, ${when}`,\n    body_html: `<p><b>${esc(app.candidate_name)}</b> (${esc(app.application_id)}, score ${app.score ?? 'n/a'}/100) booked <b>${esc(when)}</b>.</p><p>${esc(app.summary)}</p>`,\n  },\n].map(m => ({ json: { ...m, status: 'queued', attempts: 0, processed_at: '' } }));\n\nconst html = `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Interview confirmed</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2937}</style></head>` +\n  `<body><h1>You're booked ✅</h1><p>See you on <b>${esc(when)}</b> (${esc(s.timezone)}). We have emailed you the details.</p></body></html>`;\nreturn messages.map((m, i) => ({ json: { ...m.json, _html: i === 0 ? html : undefined, _start: slot.start_at, _end: slot.end_at } }));\n"
+      }
+    },
+    {
+      "id": "d127ad29-152c-49ae-9acf-2806b4228e01",
+      "name": "Release slot again",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        150
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_slots"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Check booking request').first().json.slot_id }}"
+            },
+            {
+              "keyName": "application_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Check booking request').first().json.application_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "free",
+            "application_id": ""
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "application_id",
+              "displayName": "application_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dae5714e-ada0-45f5-b433-15462d458e39",
+      "name": "Skip emails already queued",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_outbox"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "dedupe_key",
+              "keyValue": "={{ $json.dedupe_key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bdf8f48b-11ab-4423-89d3-ce6d6d87a2c5",
+      "name": "Queue emails in outbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_outbox"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dedupe_key": "={{ $json.dedupe_key }}",
+            "kind": "={{ $json.kind }}",
+            "application_id": "={{ $json.application_id }}",
+            "to_email": "={{ $json.to_email }}",
+            "subject": "={{ $json.subject }}",
+            "body_html": "={{ $json.body_html }}",
+            "status": "={{ $json.status }}",
+            "attempts": "={{ $json.attempts }}",
+            "processed_at": "={{ $json.processed_at }}"
+          },
+          "schema": [
+            {
+              "id": "dedupe_key",
+              "displayName": "dedupe_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "kind",
+              "displayName": "kind",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "application_id",
+              "displayName": "application_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "to_email",
+              "displayName": "to_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body_html",
+              "displayName": "body_html",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dfb57c54-5492-4b73-a195-320d4b366b4c",
+      "name": "Confirmation page",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2640,
+        -50
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "http_status",
+              "value": 200,
+              "type": "number"
+            },
+            {
+              "id": "c2",
+              "name": "html",
+              "value": "={{ $('Build confirmations').first().json._html }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "eea7698c-9153-443f-8171-81b12921009a",
+      "name": "Calendar sync on?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        50
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Settings').first().json.calendar_enabled }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "651b1c1e-4f83-4165-8880-6efb3f71a557",
+      "name": "Create calendar event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        3080,
+        50
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Claim slot (only if still free)').first().json.interviewer_email }}"
+        },
+        "start": "={{ $('Claim slot (only if still free)').first().json.start_at }}",
+        "end": "={{ $('Claim slot (only if still free)').first().json.end_at }}",
+        "useDefaultReminders": true,
+        "additionalFields": {
+          "summary": "=Interview: {{ $('Find application by token').first().json.candidate_name }}",
+          "description": "={{ $('Find application by token').first().json.application_id }} · score {{ $('Find application by token').first().json.score }}/100\n{{ $('Find application by token').first().json.summary }}",
+          "attendees": [
+            "={{ $('Find application by token').first().json.email }}",
+            "={{ $('Claim slot (only if still free)').first().json.interviewer_email }}"
+          ],
+          "sendUpdates": "all",
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          }
+        }
+      },
+      "credentials": {},
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "492ff8a2-c21f-4361-baf9-e5cd98107216",
+      "name": "Sticky Note 492ff8a2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        0
+      ],
+      "parameters": {
+        "content": "## Candidate self-booking\nThe invitation link carries a long random token. GET shows the free times of that job; POST books one.",
+        "color": 7,
+        "width": 608,
+        "height": 224
+      }
+    },
+    {
+      "id": "4eb5ea02-0ca2-4f17-8c46-1251ac301252",
+      "name": "Sticky Note 4eb5ea02",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        -96
+      ],
+      "parameters": {
+        "content": "## No double booking\n*Claim slot* is a single conditional update (`status = free` → `booked`): if two people click the same time, only one update matches. If the candidate already booked in another tab, the slot is released again.",
+        "color": 4,
+        "width": 1040,
+        "height": 368
+      }
+    },
+    {
+      "id": "c5b4feb0-5dfd-4e46-9aa1-45ed700f28a4",
+      "name": "Sticky Note c5b4feb0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2384,
+        -288
+      ],
+      "parameters": {
+        "content": "## Confirmations\nCandidate + interviewer emails go to the outbox (CV 07). Google Calendar with a Meet link is optional: set `calendar_enabled` in Settings and add the credential.",
+        "color": 6,
+        "width": 608,
+        "height": 368
+      }
+    }
+  ],
+  "connections": {
+    "GET /cv/book (pick a time)": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Normalize booking request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /cv/book (confirm a time)": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize booking request": {
+      "main": [
+        [
+          {
+            "node": "Find application by token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find application by token": {
+      "main": [
+        [
+          {
+            "node": "Booking a time?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Booking a time?": {
+      "main": [
+        [
+          {
+            "node": "Check booking request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Load free slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check booking request": {
+      "main": [
+        [
+          {
+            "node": "Request OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load free slots": {
+      "main": [
+        [
+          {
+            "node": "Render time picker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render time picker": {
+      "main": [
+        [
+          {
+            "node": "Respond with page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request OK?": {
+      "main": [
+        [
+          {
+            "node": "Claim slot (only if still free)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Problem page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim slot (only if still free)": {
+      "main": [
+        [
+          {
+            "node": "Got the slot?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Problem page": {
+      "main": [
+        [
+          {
+            "node": "Respond with page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Got the slot?": {
+      "main": [
+        [
+          {
+            "node": "Mark application booked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Problem page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark application booked": {
+      "main": [
+        [
+          {
+            "node": "Application updated?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Application updated?": {
+      "main": [
+        [
+          {
+            "node": "Build confirmations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release slot again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build confirmations": {
+      "main": [
+        [
+          {
+            "node": "Skip emails already queued",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Confirmation page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release slot again": {
+      "main": [
+        [
+          {
+            "node": "Problem page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip emails already queued": {
+      "main": [
+        [
+          {
+            "node": "Queue emails in outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmation page": {
+      "main": [
+        [
+          {
+            "node": "Respond with page",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Calendar sync on?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar sync on?": {
+      "main": [
+        [
+          {
+            "node": "Create calendar event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "cvScreenPipe0000"
+  },
+  "active": false
+}
