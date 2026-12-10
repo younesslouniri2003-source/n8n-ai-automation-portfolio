@@ -9,7 +9,7 @@ Production-style AI automations built with **n8n**, LLMs and real business logic
 | 03 | [AI Restaurant Growth System](03-ai-restaurant-growth-system/) | QR opt-in rewards, an AI menu host grounded in a verified allergen database, table ordering, birthday/reminder/review automations and a referral loop, on 9 n8n workflows plus a PostgreSQL rules engine. | ✅ Built, tested end to end (dry run) |
 | 04 | AI Inbox Triage Agent | Classifies incoming email, drafts replies, logs to a sheet and alerts on urgent messages. | 🔜 Next |
 | 05 | Lead Enrichment & Outreach | Researches new leads, scores them with an LLM and drafts personalized outreach. | 🔜 Planned |
-| 06 | CV Screening Pipeline | Parses resumes, scores them against a job description and books interviews. | 🔜 Planned |
+| 06 | [CV Screening Pipeline](06-cv-screening-pipeline/) | Turns a job description into a fair rubric, screens PDF or API applications blind with quote-verified AI scores, keeps a recruiter in charge of every rejection and lets shortlisted candidates book their own interview slot, on 8 n8n workflows. | ✅ Built, tested end to end (dry run) |
 | 07 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
 
 ## How each project is documented

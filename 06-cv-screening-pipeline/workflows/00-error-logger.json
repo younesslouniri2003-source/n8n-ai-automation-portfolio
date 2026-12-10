@@ -1,0 +1,130 @@
+{
+  "id": "cvScreenPipe0000",
+  "name": "CV 00 · Error Logger",
+  "nodes": [
+    {
+      "id": "6ce0dc04-a96e-46d1-8172-a93a33ab103c",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "95ea999d-8a31-4278-9866-67ddf370d235",
+      "name": "Log error",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_name": "={{ $json.workflow?.name ?? 'unknown' }}",
+            "node_name": "={{ $json.execution?.lastNodeExecuted ?? $json.trigger?.node?.name ?? '' }}",
+            "message": "={{ String($json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown error').slice(0, 1000) }}",
+            "execution_id": "={{ String($json.execution?.id ?? '') }}",
+            "execution_url": "={{ $json.execution?.url ?? '' }}"
+          },
+          "schema": [
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_url",
+              "displayName": "execution_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "25d8dcbf-9d8b-49cb-bf60-451e2a3f919d",
+      "name": "Sticky Note 25d8dcbf",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## CV 00 · Error logger\nSet as the **Error workflow** of CV 01 to CV 07 (already set in the exports).\nEvery failed production execution is stored in the `cv_errors` data table. Add a Slack/email node here to get alerts.",
+        "color": 3,
+        "width": 416,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Log error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  },
+  "active": false
+}

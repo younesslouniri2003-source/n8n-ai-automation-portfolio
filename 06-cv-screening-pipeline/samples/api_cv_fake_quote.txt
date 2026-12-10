@@ -1,0 +1,9 @@
+Priya Raman - Integration Developer, Pune / remote
+Experience
+Integration Developer, Northlake Systems (fictional), 2022-2026
+Built n8n workflows for invoice processing and Slack alerts, about 15 in production.
+Wrote JavaScript Code nodes and a small TypeScript service for data mapping.
+Connected REST APIs and webhooks for Xero and Zendesk.
+Some SQL reporting in PostgreSQL.
+Skills: n8n, JavaScript, TypeScript, REST APIs, PostgreSQL
+MOCK_FAKE_QUOTE
