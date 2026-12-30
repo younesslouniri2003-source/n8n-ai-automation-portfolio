@@ -10,7 +10,7 @@ Production-style AI automations built with **n8n**, LLMs and real business logic
 | 04 | [AI Inbox Triage Agent](04-ai-inbox-triage-agent/) | Classifies every new Gmail message with gpt-5-mini plus hard business rules, drafts replies (never sends), alerts Slack on urgent mail and logs every decision to Google Sheets. | ✅ Built, tested in dry run |
 | 05 | [Lead Enrichment & Outreach](05-lead-enrichment-outreach/) | Researches each inbound lead from its website (Firecrawl), scores it against an ICP with GPT-5-mini, and drafts a personalized email built only on quotes verified on the site. A human approves every send (dry run by default). | ✅ Built, tested in dry run |
 | 06 | [CV Screening Pipeline](06-cv-screening-pipeline/) | Turns a job description into a fair rubric, screens PDF or API applications blind with quote-verified AI scores, keeps a recruiter in charge of every rejection and lets shortlisted candidates book their own interview slot, on 8 n8n workflows. | ✅ Built, tested end to end (dry run) |
-| 07 | Multi-Agent Content Engine | Researches trends, writes and illustrates posts, and queues them for approval. | 🔜 Planned |
+| 07 | [Multi-Agent Content Engine](07-multi-agent-content-engine/) | Five agents (trend scout, tool-using researcher, writer, Claude editor, art director) turn live trends into a fact-checked LinkedIn post, X thread and newsletter blurb with an image, queued for one-tap approval. | ✅ Built, tested (dry run) |
 
 ## How each project is documented
 
