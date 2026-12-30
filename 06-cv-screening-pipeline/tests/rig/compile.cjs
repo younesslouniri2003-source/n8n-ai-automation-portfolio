@@ -1,0 +1,12 @@
+const fs = require('fs');
+const sdk = require('@n8n/workflow-sdk');
+const [,, inFile, outFile] = process.argv;
+const code = fs.readFileSync(inFile, 'utf8').replace(/^import .*$/m, '');
+const b = sdk.parseWorkflowCodeToBuilder(code);
+const v = sdk.validateWorkflowBuilder ? (()=>{ try { return sdk.validateWorkflowBuilder(b); } catch(e) { return {err: e.message}; } })() : null;
+const json = b.toJSON();
+if (outFile) fs.writeFileSync(outFile, JSON.stringify(json, null, 2));
+const r = sdk.validateWorkflow(json);
+const issues = [...(r.errors||[]), ...(r.warnings||[])].map(i => `${i.code||''} ${i.nodeName||''}: ${i.message}`);
+console.log(inFile, 'nodes', json.nodes.length, 'valid', r.valid, '\n ' + issues.join('\n '));
+if (v && (v.errors||v.err)) console.log('builder:', JSON.stringify(v).slice(0,1500));

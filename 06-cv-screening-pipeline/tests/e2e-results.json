@@ -1,0 +1,262 @@
+[
+ {
+  "check": "CV01 creates a job and shows its code",
+  "pass": true,
+  "detail": "New job opening Job JOB-261210-C5PT created Share this application link: http://localhost:5678/form/cv-apply?job_code=JOB-261210-C5PT 40 interview slots created. Scoring rubric n8n workflow building (weight 5, must-have): Has built production n8n workflows. JavaScript (weight 4, must-have): Writes J"
+ },
+ {
+  "check": "CV01 fairness filter removed the age-based criterion",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "CV01 at most 3 must-haves",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "CV01 generated 40 free slots (10 working days x 4)",
+  "pass": true,
+  "detail": "40"
+ },
+ {
+  "check": "Form: strong CV gets the confirmation page",
+  "pass": true,
+  "detail": "Apply for this role Application received Thank you! We received your application and will get back to you within 5 working days."
+ },
+ {
+  "check": "Form: second CV accepted",
+  "pass": true,
+  "detail": "Apply for this role Application received Thank you! We received your application and will get back to you within 5 working days."
+ },
+ {
+  "check": "Form: weak CV accepted (no instant rejection page)",
+  "pass": true,
+  "detail": "Apply for this role Application received Thank you! We received your application and will get back to you within 5 working days."
+ },
+ {
+  "check": "Form: CV with hidden prompt injection accepted",
+  "pass": true,
+  "detail": "Apply for this role Application received Thank you! We received your application and will get back to you within 5 working days."
+ },
+ {
+  "check": "Form: scanned PDF accepted and kept for a human",
+  "pass": true,
+  "detail": "Apply for this role Application received Thank you! We received your application and will get back to you within 5 working days."
+ },
+ {
+  "check": "Form: duplicate (same email, different case) refused politely",
+  "pass": true,
+  "detail": "Apply for this role We could not accept this application You have already applied to this role. We will get back to you soon."
+ },
+ {
+  "check": "Form: missing consent refused",
+  "pass": true,
+  "detail": "Apply for this role We could not accept this application Please accept the privacy notice so we can process your CV."
+ },
+ {
+  "check": "Form: unknown job code refused",
+  "pass": true,
+  "detail": "Apply for this role We could not accept this application This job opening does not exist. Please use the link from the job post."
+ },
+ {
+  "check": "Amina: email normalised, one row only",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Amina: shortlisted and auto-invited with a booking token",
+  "pass": true,
+  "detail": "{'id': 1, 'createdAt': '2026-12-10T04:23:01.258Z', 'updatedAt': '2026-12-10T04:23:01.258Z', 'application_id': 'APP-261210-F66A6F61', 'job_code': 'JOB-261210-C5PT', 'candidate_name': 'Amina Rahal', 'email': 'amina.rahal@example.com', 'source': 'form', 'resume_chars': 1070, 'score': 75, 'must_haves_me"
+ },
+ {
+  "check": "Amina: every scored criterion has a verified verbatim quote",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Lucas: n8n must-have missing => not shortlisted, waits for recruiter",
+  "pass": true,
+  "detail": "{'id': 2, 'createdAt': '2026-12-10T04:23:01.812Z', 'updatedAt': '2026-12-10T04:23:01.812Z', 'application_id': 'APP-261210-99C18FE9', 'job_code': 'JOB-261210-C5PT', 'candidate_name': 'Lucas Ferreira', 'email': 'lucas.f@example.com', 'source': 'form', 'resume_chars': 498, 'score': 46, 'must_haves_met'"
+ },
+ {
+  "check": "Chlo\u00e9: not_a_fit but NOT rejected automatically",
+  "pass": true,
+  "detail": "{'id': 3, 'createdAt': '2026-12-10T04:23:02.407Z', 'updatedAt': '2026-12-10T04:23:02.407Z', 'application_id': 'APP-261210-FA4708F4', 'job_code': 'JOB-261210-C5PT', 'candidate_name': 'Chlo\u00e9 Martin', 'email': 'chloe.martin@example.com', 'source': 'form', 'resume_chars': 572, 'score': 0, 'must_haves_me"
+ },
+ {
+  "check": "Daniel: injection detected by the rule-based guard => manual review",
+  "pass": true,
+  "detail": "{'id': 4, 'createdAt': '2026-12-10T04:23:02.952Z', 'updatedAt': '2026-12-10T04:23:02.952Z', 'application_id': 'APP-261210-35C0D8F7', 'job_code': 'JOB-261210-C5PT', 'candidate_name': 'Daniel Novak', 'email': 'daniel.novak@example.com', 'source': 'form', 'resume_chars': 525, 'score': 46, 'must_haves_m"
+ },
+ {
+  "check": "Scanned PDF: flagged unreadable => manual review",
+  "pass": true,
+  "detail": "{'id': 5, 'createdAt': '2026-12-10T04:23:03.506Z', 'updatedAt': '2026-12-10T04:23:03.506Z', 'application_id': 'APP-261210-2A59E661', 'job_code': 'JOB-261210-C5PT', 'candidate_name': 'Sam Scan', 'email': 'sam.scan@example.com', 'source': 'form', 'resume_chars': 0, 'score': 0, 'must_haves_met': False,"
+ },
+ {
+  "check": "Retention date set ~180 days ahead",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Outbox: exactly one invitation for Amina, with her booking link",
+  "pass": true,
+  "detail": "1"
+ },
+ {
+  "check": "Outbox: one recruiter summary per accepted application (5)",
+  "pass": true,
+  "detail": "5"
+ },
+ {
+  "check": "Outbox: no email to rejected/duplicate/no-consent candidates",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Recruiter summary escapes HTML from the CV",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "API: request without API key is refused (403)",
+  "pass": true,
+  "detail": "403"
+ },
+ {
+  "check": "API: valid request => 201 with application id and score",
+  "pass": true,
+  "detail": "(201, '{\"ok\":true,\"message\":\"Thank you! We received your application and will get back to you within 5 working days.\",\"application_id\":\"APP-261210-5F9C017E\",\"status\":\"awaiting_recruiter\",\"recommendation\":\"re')"
+ },
+ {
+  "check": "Anti-hallucination: invented quote is caught (verified=false, score capped at 1, flagged)",
+  "pass": true,
+  "detail": "{'id': 'llm', 'name': 'LLM and AI agents', 'must_have': False, 'weight': 3, 'score': 1, 'evidence': 'Led a team of 40 engineers building GPT-5 at OpenAI', 'verified': False, 'reasoning': 'not mentioned'}"
+ },
+ {
+  "check": "API: duplicate => 409",
+  "pass": true,
+  "detail": "(409, '{\"ok\":false,\"message\":\"You have already applied to this role. We will get back to you soon.\",\"application_id\":null,\"status\":\"not_accepted\",\"recommenda')"
+ },
+ {
+  "check": "API: invalid input => 400 listing the problems",
+  "pass": true,
+  "detail": "(400, '{\"ok\":false,\"message\":\"Please enter your full name. Please enter a valid email address. This application link is missing a valid job code. Please accept the privacy notice so we can process your CV.\",\"application_id\":null,\"status\":\"not_accepted\",\"recommendation\":null,\"score\":null}')"
+ },
+ {
+  "check": "AI outage: application saved for manual review, candidate still gets 201",
+  "pass": true,
+  "detail": "(201, 'ai_unavailable')"
+ },
+ {
+  "check": "Booking page lists free slots (12 max, >=12h notice)",
+  "pass": true,
+  "detail": "(200, 12)"
+ },
+ {
+  "check": "Booking page: unknown token => 404 page",
+  "pass": true,
+  "detail": "404"
+ },
+ {
+  "check": "Booking page: empty token never matches an application",
+  "pass": true,
+  "detail": "404"
+ },
+ {
+  "check": "CV06: recruiter invites Lucas",
+  "pass": true,
+  "detail": "Recruiter decision Decision saved Lucas Ferreira (APP-261210-99C18FE9): awaiting_recruiter \u2192 invited. The email is queued in the outbox."
+ },
+ {
+  "check": "CV06: new booking token + invitation queued",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Race: two candidates click the same slot at once => one 200, one 409",
+  "pass": true,
+  "detail": "[200, 409]"
+ },
+ {
+  "check": "Race: slot belongs to the winner only",
+  "pass": true,
+  "detail": "{'id': 1, 'createdAt': '2026-12-10T04:23:00.567Z', 'updatedAt': '2026-12-10T04:23:09.327Z', 'slot_id': 'JOB-261210-C5PT-20261211-1000', 'job_code': 'JOB-261210-C5PT', 'start_at': '2026-12-11T10:00:00+01:00', 'end_at': '2026-12-11T10:45:00+01:00', 'interviewer_email': 'hiring.manager@example.com', 's"
+ },
+ {
+  "check": "Loser books another time => 200",
+  "pass": true,
+  "detail": "200"
+ },
+ {
+  "check": "Already booked candidate cannot take a second slot (409)",
+  "pass": true,
+  "detail": "409"
+ },
+ {
+  "check": "...and that second slot is still free",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Booking page after booking shows the booked time",
+  "pass": true,
+  "detail": "200"
+ },
+ {
+  "check": "Slot of another job is refused",
+  "pass": true,
+  "detail": "409"
+ },
+ {
+  "check": "Two applications booked, each with interview_start",
+  "pass": true,
+  "detail": "2"
+ },
+ {
+  "check": "Confirmations queued once per booking (2 x 2)",
+  "pass": true,
+  "detail": "4"
+ },
+ {
+  "check": "CV06: recruiter rejects Chlo\u00e9",
+  "pass": true,
+  "detail": "Recruiter decision Decision saved Chlo\u00e9 Martin (APP-261210-FA4708F4): awaiting_recruiter \u2192 rejected. The email is queued in the outbox."
+ },
+ {
+  "check": "CV06: rejecting twice is refused",
+  "pass": true,
+  "detail": "Recruiter decision Decision not saved Cannot reject an application that is \"rejected\"."
+ },
+ {
+  "check": "CV06: exactly one rejection email",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "CV06: booked interview cannot be rejected from the form",
+  "pass": true,
+  "detail": "Recruiter decision Decision not saved Cannot reject an application that is \"booked\". The interview is already booked: cancel it in the calendar first."
+ },
+ {
+  "check": "CV06: unknown application id handled",
+  "pass": true,
+  "detail": "Recruiter decision Decision not saved No application with this ID."
+ },
+ {
+  "check": "CV07 dry run: every queued email marked dry_run, nothing left queued, nothing sent",
+  "pass": true,
+  "detail": "['dry_run']"
+ },
+ {
+  "check": "Retention: expired application deleted, booked one kept, current ones kept",
+  "pass": true,
+  "detail": "(9, 8)"
+ },
+ {
+  "check": "No workflow errors logged",
+  "pass": true,
+  "detail": "[]"
+ }
+]
