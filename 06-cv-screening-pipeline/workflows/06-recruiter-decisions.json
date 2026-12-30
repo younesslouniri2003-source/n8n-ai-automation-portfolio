@@ -1,0 +1,555 @@
+{
+  "id": "cvScreenPipe0006",
+  "name": "CV 06 · Recruiter Decisions",
+  "nodes": [
+    {
+      "id": "c8e60b39-d7ea-4bfe-ab7b-f987d69051ba",
+      "name": "Recruiter decision form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "formTitle": "Recruiter decision",
+        "formDescription": "The AI only recommends. Every invitation outside the auto-shortlist and every rejection is decided here by a person.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Application ID",
+              "fieldName": "application_id",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "APP-261209-1A2B3C4D"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "decision",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Invite to interview"
+                  },
+                  {
+                    "option": "Reject (sends a polite email)"
+                  },
+                  {
+                    "option": "Put on hold"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Note (internal)",
+              "fieldName": "note",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "cv-recruiter-decision",
+          "buttonLabel": "Save decision",
+          "appendAttribution": false
+        }
+      },
+      "webhookId": "4723f49b-e084-4a92-b990-1b3de42f67b5"
+    },
+    {
+      "id": "8c71ebca-7f61-4f9b-90d5-0e4ce756fb42",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "company_name",
+              "value": "Brightpath Analytics",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "retention_days",
+              "value": 180,
+              "type": "number"
+            },
+            {
+              "id": "s3",
+              "name": "public_webhook_base",
+              "value": "https://YOUR-N8N-HOST/webhook",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "30c2004f-b9c2-4d69-9d29-e7418967b887",
+      "name": "Load application",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_applications"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "application_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.application_id ?? $json['Application ID'] ?? '').trim().toUpperCase() || '__none__' }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "faf40076-d0c8-44d8-92ac-e197b452769d",
+      "name": "Apply decision rules",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Recruiter decision rules: which status changes are allowed and which email goes out.\nfunction secureToken(bytes = 24) {\n  // Booking links are bearer tokens, so they must come from a cryptographic RNG.\n  try { return require('crypto').randomBytes(bytes).toString('hex'); } catch (e) { /* module not allowed */ }\n  if (globalThis.crypto && globalThis.crypto.getRandomValues) {\n    const a = new Uint8Array(bytes); globalThis.crypto.getRandomValues(a);\n    return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');\n  }\n  throw new Error('No secure random generator in the Code node. Allow the crypto module (NODE_FUNCTION_ALLOW_BUILTIN=crypto).');\n}\nconst s = $('Settings').first().json;\nconst form = $('Recruiter decision form').first().json;\nconst app = $('Load application').first().json;\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst decisionRaw = String(form.decision ?? form['Decision'] ?? '');\nconst decision = /invite/i.test(decisionRaw) ? 'invite' : /reject/i.test(decisionRaw) ? 'reject' : /hold/i.test(decisionRaw) ? 'hold' : '';\nconst recruiter = form.user?.email ?? form.formUser?.email ?? form.n8nUser?.email ?? 'recruiter';\nconst note = String(form.note ?? form['Note'] ?? '').slice(0, 500);\n\nconst fail = msg => [{ json: { allowed: false, result_title: 'Decision not saved', result_text: msg } }];\nif (!app || !app.application_id) return fail('No application with this ID.');\nif (!decision) return fail('Choose a decision.');\n\nconst from = app.status;\nconst ALLOWED = {\n  invite: ['awaiting_recruiter', 'on_hold', 'rejected'],\n  reject: ['awaiting_recruiter', 'on_hold', 'invited'],\n  hold: ['awaiting_recruiter', 'invited'],\n};\nif (!ALLOWED[decision].includes(from)) {\n  return fail(`Cannot ${decision} an application that is \"${from}\".` + (from === 'booked' ? ' The interview is already booked: cancel it in the calendar first.' : ''));\n}\n\nconst first = esc(app.candidate_name.split(' ')[0]);\nlet status = from;\nlet token = app.booking_token || '';\nlet message = null;\n\nif (decision === 'invite') {\n  status = 'invited';\n  token = secureToken();\n  message = {\n    dedupe_key: `invite:${app.application_id}:${token.slice(0, 8)}`,\n    kind: 'interview_invite',\n    subject: `Interview invitation from ${s.company_name}`,\n    body_html: `<p>Hi ${first},</p><p>Thank you for your application. We would like to meet you for a 45-minute interview.</p>` +\n      `<p><a href=\"${s.public_webhook_base}/cv/book?token=${token}\">Choose a time that suits you</a></p><p>${esc(s.company_name)} recruiting team</p>`,\n  };\n} else if (decision === 'reject') {\n  status = 'rejected';\n  token = '';\n  message = {\n    dedupe_key: `rejection:${app.application_id}`,\n    kind: 'rejection',\n    subject: `Your application at ${s.company_name}`,\n    body_html: `<p>Hi ${first},</p><p>Thank you for your interest and for the time you spent on your application. ` +\n      `After careful review we have decided not to move forward with your application for this role.</p>` +\n      `<p>We will keep your details for ${Math.round(s.retention_days / 30)} months in case a suitable role opens, then delete them. Reply to this email if you want them deleted earlier.</p>` +\n      `<p>We wish you every success.<br>${esc(s.company_name)} recruiting team</p>`,\n  };\n} else {\n  status = 'on_hold';\n}\n\nreturn [{ json: {\n  allowed: true,\n  application_id: app.application_id,\n  new_status: status,\n  booking_token: token,\n  decided_by: `${recruiter}${note ? ': ' + note : ''}`.slice(0, 300),\n  message: message ? { ...message, application_id: app.application_id, to_email: app.email, status: 'queued', attempts: 0, processed_at: '' } : null,\n  result_title: 'Decision saved',\n  result_text: `${app.candidate_name} (${app.application_id}): ${from} → ${status}.` + (message ? ' The email is queued in the outbox.' : ''),\n} }];\n"
+      }
+    },
+    {
+      "id": "1a54dd1c-8b34-4317-8206-86647d77e1ac",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.allowed }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "288ff004-34ca-4738-a30f-f37eb3e5c387",
+      "name": "Save decision",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_applications"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "application_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.application_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.new_status }}",
+            "booking_token": "={{ $json.booking_token }}",
+            "decided_by": "={{ $json.decided_by }}"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "booking_token",
+              "displayName": "booking_token",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c9a13636-112e-485e-a270-3cf7b9ea22ae",
+      "name": "Show result",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1540,
+        50
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "={{ $('Apply decision rules').first().json.result_title }}",
+        "completionMessage": "={{ $('Apply decision rules').first().json.result_text }}"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "bb715998-a54b-4843-8b41-766b32974a84",
+      "name": "Email to send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Apply decision rules').first().json.message?.dedupe_key ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "e60364ad-2752-475a-b076-12c832f6ef64",
+      "name": "Skip email already queued",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_outbox"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "dedupe_key",
+              "keyValue": "={{ $('Apply decision rules').first().json.message.dedupe_key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cde3c511-58bb-4765-93d0-5e4583c95328",
+      "name": "Queue email in outbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cv_outbox"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dedupe_key": "={{ $('Apply decision rules').first().json.message.dedupe_key }}",
+            "kind": "={{ $('Apply decision rules').first().json.message.kind }}",
+            "application_id": "={{ $('Apply decision rules').first().json.message.application_id }}",
+            "to_email": "={{ $('Apply decision rules').first().json.message.to_email }}",
+            "subject": "={{ $('Apply decision rules').first().json.message.subject }}",
+            "body_html": "={{ $('Apply decision rules').first().json.message.body_html }}",
+            "status": "={{ $('Apply decision rules').first().json.message.status }}",
+            "attempts": "={{ $('Apply decision rules').first().json.message.attempts }}",
+            "processed_at": "={{ $('Apply decision rules').first().json.message.processed_at }}"
+          },
+          "schema": [
+            {
+              "id": "dedupe_key",
+              "displayName": "dedupe_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "kind",
+              "displayName": "kind",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "application_id",
+              "displayName": "application_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "to_email",
+              "displayName": "to_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "body_html",
+              "displayName": "body_html",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9ae495e2-e570-4cf7-b2f3-dd73821a8f76",
+      "name": "Sticky Note 9ae495e2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -96
+      ],
+      "parameters": {
+        "content": "## CV 06 · Recruiter decisions (human in the loop)\nn8n login required. Allowed moves: awaiting/on hold/rejected → invited, awaiting/on hold/invited → rejected, awaiting/invited → on hold. A booked interview cannot be rejected here. Each move queues at most one email (unique key).",
+        "color": 4,
+        "width": 816,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Recruiter decision form": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Load application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load application": {
+      "main": [
+        [
+          {
+            "node": "Apply decision rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply decision rules": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Save decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save decision": {
+      "main": [
+        [
+          {
+            "node": "Email to send?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Show result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email to send?": {
+      "main": [
+        [
+          {
+            "node": "Skip email already queued",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip email already queued": {
+      "main": [
+        [
+          {
+            "node": "Queue email in outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "cvScreenPipe0000"
+  },
+  "active": false
+}
