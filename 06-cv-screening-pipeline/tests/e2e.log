@@ -1,0 +1,59 @@
+PASS CV01 creates a job and shows its code
+PASS CV01 fairness filter removed the age-based criterion
+PASS CV01 at most 3 must-haves
+PASS CV01 generated 40 free slots (10 working days x 4)
+PASS Form: strong CV gets the confirmation page
+PASS Form: second CV accepted
+PASS Form: weak CV accepted (no instant rejection page)
+PASS Form: CV with hidden prompt injection accepted
+PASS Form: scanned PDF accepted and kept for a human
+PASS Form: duplicate (same email, different case) refused politely
+PASS Form: missing consent refused
+PASS Form: unknown job code refused
+Amina (75, 'shortlist', 'invited', '')
+PASS Amina: email normalised, one row only
+PASS Amina: shortlisted and auto-invited with a booking token
+PASS Amina: every scored criterion has a verified verbatim quote
+Lucas (46, 'not_a_fit', False)
+PASS Lucas: n8n must-have missing => not shortlisted, waits for recruiter
+Chloe (0, 'not_a_fit')
+PASS Chloé: not_a_fit but NOT rejected automatically
+Daniel (46, 'manual_review', 'prompt_injection_suspected')
+PASS Daniel: injection detected by the rule-based guard => manual review
+Sam (0, 'manual_review', 'resume_text_unreadable')
+PASS Scanned PDF: flagged unreadable => manual review
+PASS Retention date set ~180 days ahead
+PASS Outbox: exactly one invitation for Amina, with her booking link
+PASS Outbox: one recruiter summary per accepted application (5)
+PASS Outbox: no email to rejected/duplicate/no-consent candidates
+PASS Recruiter summary escapes HTML from the CV
+PASS API: request without API key is refused (403)
+PASS API: valid request => 201 with application id and score
+PASS Anti-hallucination: invented quote is caught (verified=false, score capped at 1, flagged)
+PASS API: duplicate => 409
+PASS API: invalid input => 400 listing the problems
+PASS AI outage: application saved for manual review, candidate still gets 201
+PASS Booking page lists free slots (12 max, >=12h notice)
+PASS Booking page: unknown token => 404 page
+PASS Booking page: empty token never matches an application
+PASS CV06: recruiter invites Lucas
+PASS CV06: new booking token + invitation queued
+PASS Race: two candidates click the same slot at once => one 200, one 409
+PASS Race: slot belongs to the winner only
+PASS Loser books another time => 200
+PASS Already booked candidate cannot take a second slot (409)
+PASS ...and that second slot is still free
+PASS Booking page after booking shows the booked time
+PASS Slot of another job is refused
+PASS Two applications booked, each with interview_start
+PASS Confirmations queued once per booking (2 x 2)
+PASS CV06: recruiter rejects Chloé
+PASS CV06: rejecting twice is refused
+PASS CV06: exactly one rejection email
+PASS CV06: booked interview cannot be rejected from the form
+PASS CV06: unknown application id handled
+PASS CV07 dry run: every queued email marked dry_run, nothing left queued, nothing sent
+PASS Retention: expired application deleted, booked one kept, current ones kept
+PASS No workflow errors logged
+
+52/52 checks passed
